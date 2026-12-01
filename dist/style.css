@@ -1606,6 +1606,9 @@ dialog button:hover:not(:disabled) {
   text-transform: uppercase;
   letter-spacing: 3px;
 }
+#join-code::placeholder {
+  letter-spacing: normal;
+}
 .form-actions {
   display: flex;
   gap: 10px;
@@ -2933,6 +2936,11 @@ body {
     white-space: normal;
     line-height: 1.15;
   }
+  /* Wrap English labels between words, but never split a Chinese label
+     (正在出牌) into a column of single characters. */
+  #board .player .seat-status {
+    word-break: keep-all;
+  }
   #board .table[data-phase="round-over"] .table-title,
   #board .table[data-phase="game-over"] .table-title {
     font-size: 20px;
@@ -3374,6 +3382,10 @@ body[data-team-perspective="b"] {
   .turn-clock-button {
     font-size: 10px;
     padding: 4px 6px;
+  }
+  /* Keep the label: a lone "Off" pill does not say what it controls. */
+  .quiet.turn-clock-button span {
+    display: inline;
   }
 }
 
@@ -4094,6 +4106,73 @@ button.card.unavailable:hover:not(:disabled) {
 .player.north .tribute-chip,
 .player.south .tribute-chip {
   right: calc(100% + 8px);
+}
+/* On narrower screens the side seats sit over the table, so a tag beside them
+   would cover the played cards. Put it above the seat, on its outer edge
+   (the Pass bubble uses the space below). */
+@media (max-width: 850px) {
+  .player.west .tribute-chip,
+  .player.east .tribute-chip {
+    top: auto;
+    bottom: calc(100% + 4px);
+    transform: none;
+  }
+  .player.west .tribute-chip {
+    left: 0;
+  }
+  .player.east .tribute-chip {
+    right: 0;
+  }
+}
+/* On phones a long tag ("Paid 4♣ Got Back 2♠") wraps onto two lines instead
+   of running off the screen, and your partner's tag sits on the roomier
+   right-hand side. */
+@media (max-width: 600px) {
+  .player .tribute-chip {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 2px;
+    width: max-content;
+    max-width: 96px;
+    padding: 3px 6px;
+  }
+  .player.north .tribute-chip {
+    right: auto;
+    left: calc(100% + 6px);
+  }
+}
+/* Where the side seats turn into narrow columns, they carry their tag inside,
+   as a last row. */
+@media (max-width: 540px) {
+  .player.west .tribute-chip,
+  .player.east .tribute-chip {
+    position: static;
+    width: auto;
+    max-width: 100%;
+    margin-top: 4px;
+  }
+  /* Compact tags: "Got 5♣ Returned 2♣" reads +5♣ −2♣. The words stay for
+     screen readers. */
+  .player .tribute-chip:has(.tribute-card) .tribute-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .player .tribute-chip .tribute-card[data-dir="in"]::before {
+    content: "+";
+    content: "+" / "";
+  }
+  .player .tribute-chip .tribute-card[data-dir="out"]::before {
+    content: "−";
+    content: "−" / "";
+  }
+  .player.north .tribute-chip {
+    top: 0;
+    transform: none;
+  }
 }
 .hand .card.tribute-received {
   outline: 2px solid var(--gold);

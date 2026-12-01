@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, deck, moves, beats, chooseAI, wild } from "./dist/engine.js";
+import { Game, deck, moves, beats, chooseAI } from "./dist/engine.js";
 import { chooseTributeReturn } from "./dist/expert-ai.js";
 let serial = 0;
 const c = (r, s = "♠") => ({ id: String(serial++), r, s });

@@ -9,7 +9,6 @@ import {
   Game,
   rankName,
   wild,
-  sorted,
   moves,
   label,
   chooseAI,
@@ -150,16 +149,19 @@ function tributeMarker(p) {
       : '<span class="tribute-label">No Tribute</span>';
   const parts = [];
   for (const t of list) {
-    if (t.kind === "pay" && t.from === p) parts.unshift(["Paid", t.card]);
-    if (t.kind === "pay" && t.to === p) parts.unshift(["Got", t.card]);
-    if (t.kind === "return" && t.from === p) parts.push(["Returned", t.card]);
-    if (t.kind === "return" && t.to === p) parts.push(["Got Back", t.card]);
+    if (t.kind === "pay" && t.from === p)
+      parts.unshift(["Paid", t.card, "out"]);
+    if (t.kind === "pay" && t.to === p) parts.unshift(["Got", t.card, "in"]);
+    if (t.kind === "return" && t.from === p)
+      parts.push(["Returned", t.card, "out"]);
+    if (t.kind === "return" && t.to === p)
+      parts.push(["Got Back", t.card, "in"]);
   }
   if (!parts.length) return '<span class="tribute-label">No Tribute</span>';
   return parts
     .map(
-      ([label, c]) =>
-        `<span class="tribute-label">${label}</span><span class="tribute-card${isRedCard(c) ? " red" : ""}"${c.r >= 15 ? "" : ' translate="no"'}>${tributeCardName(c)}</span>`,
+      ([label, c, dir]) =>
+        `<span class="tribute-label">${label}</span><span class="tribute-card${isRedCard(c) ? " red" : ""}" data-dir="${dir}"${c.r >= 15 ? "" : ' translate="no"'}>${tributeCardName(c)}</span>`,
     )
     .join("");
 }

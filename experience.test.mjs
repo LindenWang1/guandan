@@ -9,7 +9,7 @@ import { translate } from "./dist/i18n.js";
 import { EMOTES } from "./dist/emotes.js";
 import { createTurnClock } from "./dist/turn-clock-ui.js";
 import { createScoreboard } from "./dist/scoreboard-ui.js";
-test("final scoreboard opens once, waits for other menus, and respects reduced motion", async (t) => {
+test("final scoreboard opens once, waits for other menus, and respects reduced motion", async () => {
   const previousDocument = globalThis.document,
     previousMedia = globalThis.matchMedia;
   const dialog = { open: true, addEventListener() {} };

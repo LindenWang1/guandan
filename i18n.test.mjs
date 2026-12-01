@@ -22,6 +22,10 @@ test("dynamic messages preserve player names, room codes and card declarations",
     "房间 ABCDEFGH · 已连接",
   );
   assert.equal(translate("Clear is up."), "Clear 出牌。");
+  assert.equal(
+    translate("1. River · 2. Lotus · 3. You · 4. Jade"),
+    "头游 River · 二游 Lotus · 三游 你 · 末游 Jade",
+  );
   assert.equal(translate("$& is up."), "$& 出牌。");
   assert.equal(translate("Return one card to Pass."), "向 Pass 还一张牌。");
   assert.equal(

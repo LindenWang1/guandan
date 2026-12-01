@@ -6,7 +6,7 @@ with AI players, or practice against four levels of AI in the browser.
 
 *Linden Wang · Fall 2026*
 
-**Play Now (Practice vs. AI):** https://lindenwang1.github.io/Guandan/
+**Play Now (Practice vs. AI):** https://lindenwang1.github.io/guandan/
 
 ![A hand in progress: tribute tags beside each seat, a bomb with a wild card on the table, and the full hand in one row](docs/screenshots/v3.5-table.png)
 

@@ -518,6 +518,9 @@ export const messages = {
   "Both Big Jokers among the two paying losers cancel double tribute. For single tribute, the payer must hold both. The higher or sole tribute payer leads. Without tribute, the previous winner leads.":
     "双贡时，两位进贡者合计持有两张大王即可抗贡；单贡时，进贡者须独持两张大王才能抗贡。贡牌较大者或唯一进贡者先出；抗贡后，由上一局头游先出。",
   "Table Conventions": "本桌约定",
+  "Keyboard Shortcuts": "键盘快捷键",
+  "Enter plays your selection, H asks for a hint, P passes, and Esc clears your selection. When a card has focus, the arrow keys, Home and End move between cards.":
+    "Enter 出牌，H 查看提示，P 不出，Esc 清除选牌。焦点在某张牌上时，可用方向键、Home 和 End 在牌之间移动。",
   "Equal tribute cards are ordered counterclockwise from the previous winner; the first payer leads. The first hand’s opening player is random, equivalent to drawing the turned-up card. Shuffling and drawing are automatic. A hand ends as soon as one partnership is out.":
     "贡牌相同时，从上一局头游起按逆时针顺序确定进贡顺序，排在前面的进贡者先出。首局随机决定先出者，相当于抽到明牌。洗牌和摸牌自动完成；一队两人都出完手牌时，本局结束。",
   "AI Pace": "电脑出牌速度",
@@ -637,6 +640,17 @@ const patterns = [
       `${n} 张${s === " · AI" ? " · 电脑" : s === " · Away" ? " · 离线" : s ? " · 不出" : ""}`,
   ],
   [/^(1st|2nd|3rd|4th) place$/, (_, p) => `${ordinal(p)}`],
+  [
+    /^1\. (.+) · 2\. (.+) · 3\. (.+) · 4\. (.+)$/,
+    (_, ...names) =>
+      names
+        .slice(0, 4)
+        .map(
+          (name, i) =>
+            `${ordinal(["1st", "2nd", "3rd", "4th"][i])} ${name === "You" ? "你" : name}`,
+        )
+        .join(" · "),
+  ],
   [/^Play (\d+) cards?$/, (_, n) => `出 ${n} 张牌`],
   [/^(\d+) selected$/, (_, n) => `已选 ${n} 张`],
   [/^Room ([A-Z2-9]{8}) · Connected$/, (_, code) => `房间 ${code} · 已连接`],

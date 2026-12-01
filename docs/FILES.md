@@ -1,4 +1,4 @@
-# File Guide (Version 3.5)
+# File Guide (Version 3.5.1)
 
 ## Website (`dist/`)
 
@@ -48,13 +48,14 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 `pnpm test` runs every `*.test.mjs` file: rules and scoring (`test.mjs`), online rooms
 (`multiplayer.test.mjs`, `online-bots.test.mjs`), AI (`expert-ai.test.mjs`), translations
 (`i18n.test.mjs`), and interface models and reliability (`experience`, `interaction`,
-`play-feedback`, `reliability`, `stats`, `hand-groups`, `card-view`), and the tribute
-markers (`tribute-markers.test.mjs`) hand sorting and Auto-Group (`hand-sort.test.mjs`), Take Back and AI pace (`practice-options.test.mjs`), and the tutorial (`tutorial.test.mjs`).
+`play-feedback`, `reliability`, `stats`, `hand-groups`, `card-view`), tribute markers
+(`tribute-markers.test.mjs`), hand sorting and Auto-Group (`hand-sort.test.mjs`), Take
+Back and AI pace (`practice-options.test.mjs`), and the tutorial (`tutorial.test.mjs`).
 
 ## Docs
 
 - `DEPLOY.md`: running locally and deploying to Cloudflare.
-- `UPDATE-v3.5.md`: the latest changes. `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
+- `UPDATE-v3.5.1.md`: the latest changes. `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
 - `screenshots/`: images used by the README and the earlier reviews.
 
 ## Not Committed
