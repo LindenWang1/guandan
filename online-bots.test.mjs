@@ -39,7 +39,6 @@ async function room() {
     action: "create",
     code: "ABCDEFGH",
     name: "Host",
-    doubleUp: 3,
   });
   const version = async () => (await call(0)).data.room.version;
   return { db, call, version, store: new RoomStore(db) };

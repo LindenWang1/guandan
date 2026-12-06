@@ -1,6 +1,7 @@
 import { HandGroups } from "./hand-groups.js";
-import { label, rankName } from "./engine.js";
+import { declarationLabel, suitedLabel } from "./engine.js";
 import { autoGroup, findBombs, rankStacks } from "./hand-sort.js";
+import { withoutTabStops } from "./card-view.js";
 
 export function createHandGrouping({
   getGame,
@@ -72,89 +73,102 @@ export function createHandGrouping({
         );
       } catch {}
   }
-  function refreshControls() {
-    sync();
-    const game = getGame(),
-      ids = getSelected(),
-      options = groups.options(game.hands[0], ids, game.level),
-      locked = isBusy() || !["playing", "tribute"].includes(game.phase),
-      exact = groups.selected(ids),
-      index = groups.groups.indexOf(exact);
-    bar.hidden = !expanded || !game.hands[0].length || game.phase === "ready";
-    tray.hidden = !groups.groups.length || game.phase === "ready";
+  function markPickedGroup(exact) {
     tray.querySelectorAll("[data-pick-group]").forEach((button) => {
       const chosen = exact?.id === button.dataset.pickGroup;
       button.setAttribute("aria-pressed", String(chosen));
       button.closest(".saved-group").classList.toggle("group-selected", chosen);
     });
-    if (!options.some((m) => m.key === groupKey))
-      groupKey = options[0]?.key || "";
+  }
+  const touchesGroup = (ids) =>
+    groups.groups.some((g) => g.ids.some((id) => ids.has(id)));
+  function disableGroupButtons({ locked, options, exact, ids, hasCards }) {
+    const index = groups.groups.indexOf(exact),
+      last = groups.groups.length - 1;
     el("group-selected").disabled = locked || !options.length || !!exact;
-    el("release-group").disabled =
-      locked || !groups.groups.some((g) => g.ids.some((id) => ids.has(id)));
+    el("release-group").disabled = locked || !touchesGroup(ids);
     el("group-left").disabled = locked || index <= 0;
-    el("group-right").disabled =
-      locked || index < 0 || index === groups.groups.length - 1;
+    el("group-right").disabled = locked || index < 0 || index === last;
     el("reset-groups").disabled = locked || !groups.groups.length;
     for (const id of ["auto-group", "find-bomb", "find-flush"])
-      el(id).disabled = locked || !game.hands[0].length;
+      el(id).disabled = locked || !hasCards;
+  }
+  const optionHTML = (m) =>
+    `<option value="${escape(m.key)}" ${m.key === groupKey ? "selected" : ""}>${declarationLabel(m)}</option>`;
+  function showGroupChoice(options, exact) {
+    if (!options.some((m) => m.key === groupKey))
+      groupKey = options[0]?.key || "";
     el("group-choice-label").hidden = options.length < 2 || !!exact;
-    el("group-choice").innerHTML = options
-      .map(
-        (m) =>
-          `<option value="${escape(m.key)}" ${m.key === groupKey ? "selected" : ""}>${label(m)}${m.suit ? " " + m.suit : ""}${m.type === "Full house" ? " + " + rankName(m.ranks[3]) + " Pair" : ""}</option>`,
-      )
-      .join("");
+    el("group-choice").innerHTML = options.map(optionHTML).join("");
+  }
+  function refreshControls() {
+    sync();
+    const game = getGame(),
+      ids = getSelected(),
+      hasCards = game.hands[0].length > 0,
+      options = groups.options(game.hands[0], ids, game.level),
+      locked = isBusy() || !["playing", "tribute"].includes(game.phase),
+      exact = groups.selected(ids);
+    bar.hidden = !expanded || !hasCards || game.phase === "ready";
+    tray.hidden = !groups.groups.length || game.phase === "ready";
+    markPickedGroup(exact);
+    showGroupChoice(options, exact);
+    disableGroupButtons({ locked, options, exact, ids, hasCards });
     el("group-help").textContent =
       ids.size && !options.length
         ? "Select a valid combination to group."
         : "Select a valid combination to keep it together. Click a group name to select its cards.";
   }
-  bar.addEventListener("click", (event) => {
-    const action = event.target.closest("button")?.id;
-    if (!action || event.target.closest("button").disabled) return;
-    const game = getGame(),
-      ids = getSelected();
-    if (action === "group-selected") {
-      groups.add(game.hands[0], ids, game.level, groupKey);
-      setSelected(new Set(), "");
-    }
-    if (action === "release-group") groups.release(ids);
-    if (action === "group-left") groups.move(ids, -1);
-    if (action === "group-right") groups.move(ids, 1);
-    if (action === "reset-groups") groups.clear();
-    if (action === "auto-group") {
-      const found = autoGroup(game.hands[0], game.level);
-      groups.replace(game.hands[0], found, game.level);
-      setSelected(new Set(), "");
+  function groupSelected(game, ids) {
+    groups.add(game.hands[0], ids, game.level, groupKey);
+    setSelected(new Set(), "");
+  }
+  function autoGroupHand(game) {
+    const found = autoGroup(game.hands[0], game.level);
+    groups.replace(game.hands[0], found, game.level);
+    setSelected(new Set(), "");
+    notify(
+      found.length
+        ? `Auto-Group made ${found.length} group${found.length === 1 ? "" : "s"}. Wild cards, pairs and singles stay loose.`
+        : "Auto-Group found nothing to group.",
+    );
+  }
+  // Each press selects the next bomb; a changed hand starts again from the first.
+  function findNext(game, action, flush) {
+    const list = findBombs(
+        game.hands[0],
+        game.level,
+        flush ? "Straight flush" : null,
+      ),
+      signature = action + list.map((m) => m.key).join();
+    if (signature !== finder.signature) finder = { signature, index: 0 };
+    if (!list.length) {
       notify(
-        found.length
-          ? `Auto-Group made ${found.length} group${found.length === 1 ? "" : "s"}. Wild cards, pairs and singles stay loose.`
-          : "Auto-Group found nothing to group.",
+        flush ? "No straight flush in your hand." : "No bombs in your hand.",
       );
+      return;
     }
-    if (action === "find-bomb" || action === "find-flush") {
-      const flush = action === "find-flush",
-        list = findBombs(
-          game.hands[0],
-          game.level,
-          flush ? "Straight flush" : null,
-        ),
-        signature = action + list.map((m) => m.key).join();
-      if (signature !== finder.signature) finder = { signature, index: 0 };
-      if (!list.length)
-        notify(
-          flush ? "No straight flush in your hand." : "No bombs in your hand.",
-        );
-      else {
-        const i = finder.index++ % list.length,
-          m = list[i];
-        setSelected(new Set(m.cards.map((c) => c.id)), m.key);
-        notify(
-          `${flush ? "Straight Flush" : "Bomb"} ${i + 1} of ${list.length}: ${label(m)}${m.suit ? " " + m.suit : ""}. Tap again for the next one.`,
-        );
-      }
-    }
+    const i = finder.index++ % list.length,
+      m = list[i];
+    setSelected(new Set(m.cards.map((c) => c.id)), m.key);
+    notify(
+      `${flush ? "Straight Flush" : "Bomb"} ${i + 1} of ${list.length}: ${suitedLabel(m)}. Tap again for the next one.`,
+    );
+  }
+  const GROUP_ACTIONS = {
+    "group-selected": groupSelected,
+    "release-group": (game, ids) => groups.release(ids),
+    "group-left": (game, ids) => groups.move(ids, -1),
+    "group-right": (game, ids) => groups.move(ids, 1),
+    "reset-groups": () => groups.clear(),
+    "auto-group": autoGroupHand,
+    "find-bomb": (game) => findNext(game, "find-bomb", false),
+    "find-flush": (game) => findNext(game, "find-flush", true),
+  };
+  bar.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button?.id || button.disabled) return;
+    GROUP_ACTIONS[button.id]?.(getGame(), getSelected());
     persist();
     onChange();
   });
@@ -192,10 +206,10 @@ export function createHandGrouping({
         .filter((s) => s.id)
         .map(
           (s) =>
-            `<section class="hand-segment saved-group"><div class="group-heading"><button type="button" data-pick-group="${s.id}" aria-pressed="${groups.selected(getSelected())?.id === s.id}">${label(s.move)}${s.move.suit ? " " + s.move.suit : ""}</button></div><div class="group-cards">${s.cards.map((c) => cardHTML(c, true)).join("")}</div></section>`,
+            `<section class="hand-segment saved-group"><div class="group-heading"><button type="button" data-pick-group="${s.id}" aria-pressed="${groups.selected(getSelected())?.id === s.id}">${suitedLabel(s.move)}</button></div><div class="group-cards">${s.cards.map((c) => cardHTML(c, true)).join("")}</div></section>`,
         )
         .join("");
-      if (groupList.innerHTML !== groupedHTML)
+      if (withoutTabStops(groupList.innerHTML) !== groupedHTML)
         groupList.innerHTML = groupedHTML;
       const loose = sections.filter((s) => !s.id).flatMap((s) => s.cards);
       // Stacked layout: cards of the same rank share a column.

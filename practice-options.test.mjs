@@ -103,6 +103,20 @@ test("the Take Back setting is off unless turned on", () => {
   assert.equal(preferences(storage).value.takeBack, "on");
 });
 
+test("letter shortcuts are on until turned off, and the choice is kept", () => {
+  const store = new Map(),
+    storage = {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, v),
+    };
+  const prefs = preferences(storage);
+  assert.equal(prefs.value.shortcuts, "on");
+  prefs.set("shortcuts", "sometimes");
+  assert.equal(prefs.value.shortcuts, "on");
+  prefs.set("shortcuts", "off");
+  assert.equal(preferences(storage).value.shortcuts, "off");
+});
+
 test("AI pace: four choices, 2 seconds by default, old settings carried over", () => {
   assert.deepEqual(
     AI_PACES.map(([ms]) => ms),
@@ -119,7 +133,6 @@ test("AI pace: four choices, 2 seconds by default, old settings carried over", (
 test("How to Play offers the same pace choices", () => {
   let html = "";
   showRules({
-    game: { doubleUp: 3 },
     speed: 3000,
     setSpeed() {},
     showModal: (_, body) => (html = body),

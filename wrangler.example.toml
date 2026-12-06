@@ -11,3 +11,13 @@ binding = "DB"
 database_name = "guandan-rooms"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 migrations_dir = "drizzle"
+
+# Limits how many rooms one connection can create: 5 a minute. Remove this
+# block to turn the limit off. Needs Wrangler 4.36 or newer.
+[[ratelimits]]
+name = "ROOM_CREATE_LIMIT"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60

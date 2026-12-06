@@ -14,8 +14,6 @@ export const messages = {
   "Player Results": "玩家战绩",
   "Player scoreboard": "玩家战绩表",
   Player: "玩家",
-  "THE CLIMB IS COMPLETE": "登顶成功",
-  "YOUR TABLE RECORD": "本桌战绩",
   "Both partners receive a hand win. First finishes count who emptied their hand first.":
     "获胜队伍的两位玩家各记一局胜利。头游次数指最先出完手牌的次数。",
   "Net points subtract the other team's earned points. Level promotion is unchanged.":
@@ -38,6 +36,8 @@ export const messages = {
   "Invalid timer setting.": "计时设置无效。",
   "The turn timer expired. The table has been refreshed.":
     "出牌已超时，牌桌已刷新。",
+  "During tribute, your lowest allowed card is handed back.":
+    "进贡阶段超时，会自动还出你可还的最小一张牌。",
   "Auto-pass skips your turn. On an empty table, the lowest single card is played instead.":
     "超时自动不出；如果需要领出，则自动打出最小的一张单牌。",
   "Only the host controls the online timer. Practice pauses while a menu is open or the tab is hidden.":
@@ -84,6 +84,10 @@ export const messages = {
   "Applies to all three practice bots on their next turn.":
     "从下一回合起应用于三位练习电脑玩家。",
   "Sound & Appearance": "声音与外观",
+  Keyboard: "键盘",
+  "Letter Shortcuts": "字母快捷键",
+  "H asks for a hint and P passes. Turn these off if you use speech input or tend to press keys by accident. Enter and Esc keep working.":
+    "H 查看提示，P 不出。如果你使用语音输入或容易误按，可以关闭它们。Enter 和 Esc 仍然可用。",
   "Sound Effects": "音效",
   Off: "关闭",
   On: "开启",
@@ -101,7 +105,7 @@ export const messages = {
   Thanks: "谢谢",
   "Good Luck": "好运",
   Oops: "哎呀",
-  SPECTATOR: "观战",
+  Spectating: "观战",
   Spectator: "观战者",
   "Stop Watching": "退出观战",
   "Waiting for the Players": "等待玩家",
@@ -214,11 +218,9 @@ export const messages = {
   "Select a valid combination to group.": "请选择合法牌型进行分组。",
   "Select a valid combination to keep it together. Click a group name to select its cards.":
     "选择合法牌型后可分组保留，点击组合名称可选中整组牌。",
-  GUANDAN: "掼蛋",
-  "THE PARTNERSHIP TABLE": "四人同桌 · 搭档同行",
-  "AI PRACTICE": "人机练习",
+  Guandan: "掼蛋",
+  "The Partnership Table": "四人同桌 · 搭档同行",
   "AI Practice": "人机练习",
-  "ONLINE 2V2": "在线 2 对 2",
   "Online 2v2": "在线 2 对 2",
   "How to Play": "玩法说明",
   "New Game": "新游戏",
@@ -229,10 +231,10 @@ export const messages = {
   "Your team": "我方",
   Opponents: "对方",
   You: "你",
-  PARTNER: "搭档",
+  Partner: "搭档",
   "Your seat": "你的座位",
   "Your Hand": "你的手牌",
-  "COUNTERCLOCKWISE ↺": "逆时针出牌 ↺",
+  "Counterclockwise ↺": "逆时针出牌 ↺",
   "Guandan card table": "掼蛋牌桌",
   Clear: "清除",
   Hint: "提示",
@@ -307,8 +309,7 @@ export const messages = {
     "只有赢的一方升级：头游加三游升 2 级，头游加末游升 1 级。双方都从 2 开始，先在 A 获胜的一方赢得整场比赛。",
   "You finish 1st and Jade, your partner, finishes 2nd. How many levels does your team climb?":
     "你是头游，搭档 Jade 是二游。你们队升几级？",
-  "Right: a 1st–2nd finish climbs 3 levels (4 in the original variant, which you can pick under New Game).":
-    "答对了：头游加二游升 3 级（原始规则为 4 级，可在“新游戏”中选择）。",
+  "Right: a 1st–2nd finish climbs 3 levels.": "答对了：头游加二游升 3 级。",
   "Finishing 1st and 2nd is the best result there is. Try a bigger number.":
     "头游加二游是最好的结果，再试一个更大的数字。",
   "Your Tools": "实用工具",
@@ -383,14 +384,13 @@ export const messages = {
   "Your hand is ready. Waiting for the other players to return tribute.":
     "手牌已就绪，等待其他玩家还贡。",
   "The highest tribute payer will lead.": "进贡牌较大的一方先出。",
-  "ROOM CLOSED": "房间已关闭",
+  "Room Closed": "房间已关闭",
   "A player left the table.": "有玩家离开了牌桌。",
   "Create another room to play again.": "创建新房间，再来一局。",
   "Find a New Table": "创建新牌桌",
   "This match has ended. You can start a new room or practice.":
     "本场比赛已结束，可以创建新房间或进行练习。",
-  "MATCH COMPLETE": "比赛结束",
-  "HAND COMPLETE": "本局结束",
+  "Match Complete": "比赛结束",
   "Your team wins.": "我方获胜！",
   "Opponents win.": "对方获胜。",
   "The climb to Ace is complete.": "成功打过 A，赢得比赛！",
@@ -405,11 +405,9 @@ export const messages = {
     "抗贡：进贡方持有两张大王。",
   "No legal response. Pass to continue.": "没有可压过的牌，请选择不出。",
   "Reconnecting… your seat is saved": "正在重连…座位已保留",
-  "FOUR FRIENDS. TWO TEAMS.": "四位好友，两支队伍。",
   "Your table is waiting.": "好友入座，即刻开局。",
   "Share the code. Take a seat opposite your partner.":
     "分享房间码，与搭档相对而坐。",
-  "ROOM CODE": "房间码",
   "Copy Invite Link": "复制邀请链接",
   "Open Seat": "空位",
   "Ready to play": "已准备",
@@ -419,6 +417,7 @@ export const messages = {
   "Take Seat": "入座",
   "Add AI": "添加电脑",
   "Remove AI": "移除电脑",
+  "Dismiss message": "关闭提示",
   "Invite a friend or add an AI": "邀请好友或添加电脑",
   "AI Level for New Seats": "新电脑玩家难度",
   "Short on players? The host can fill any open seat with an AI.":
@@ -467,9 +466,6 @@ export const messages = {
   "A Fresh Climb": "开启新一场",
   "Start a new practice match with both teams on level 2.":
     "开始新的练习赛，双方都从 2 开始。",
-  "Levels for a 1st–2nd Finish": "双上（头游、二游）升级数",
-  "+3 Levels": "升 3 级",
-  "+4 Levels (Original Variant)": "升 4 级（原始变体）",
   "Deal a New Game": "开始新游戏",
   "Invite link copied. Send it to three friends.":
     "邀请链接已复制，分享给三位好友吧。",
@@ -519,8 +515,8 @@ export const messages = {
     "双贡时，两位进贡者合计持有两张大王即可抗贡；单贡时，进贡者须独持两张大王才能抗贡。贡牌较大者或唯一进贡者先出；抗贡后，由上一局头游先出。",
   "Table Conventions": "本桌约定",
   "Keyboard Shortcuts": "键盘快捷键",
-  "Enter plays your selection, H asks for a hint, P passes, and Esc clears your selection. When a card has focus, the arrow keys, Home and End move between cards.":
-    "Enter 出牌，H 查看提示，P 不出，Esc 清除选牌。焦点在某张牌上时，可用方向键、Home 和 End 在牌之间移动。",
+  "Enter plays your selection, H asks for a hint, P passes, and Esc clears your selection. You can turn off the H and P shortcuts in Settings. When a card has focus, the arrow keys, Home and End move between cards.":
+    "Enter 出牌，H 查看提示，P 不出，Esc 清除选牌。可在设置中关闭 H 和 P 快捷键。焦点在某张牌上时，可用方向键、Home 和 End 在牌之间移动。",
   "Equal tribute cards are ordered counterclockwise from the previous winner; the first payer leads. The first hand’s opening player is random, equivalent to drawing the turned-up card. Shuffling and drawing are automatic. A hand ends as soon as one partnership is out.":
     "贡牌相同时，从上一局头游起按逆时针顺序确定进贡顺序，排在前面的进贡者先出。首局随机决定先出者，相当于抽到明牌。洗牌和摸牌自动完成；一队两人都出完手牌时，本局结束。",
   "AI Pace": "电脑出牌速度",
@@ -549,6 +545,8 @@ export const messages = {
   "Unable to reach the room.": "无法连接房间。",
   "Your previous action is still being confirmed.": "上一次操作仍在确认中。",
   "Use a name between 1 and 18 characters.": "昵称须为 1 至 18 个字符。",
+  "Names ending in (AI) are saved for AI players. Choose another name.":
+    "以 (AI) 结尾的昵称留给电脑玩家，请换一个昵称。",
   "This request must come from the game website.": "请从游戏网站发起操作。",
   "Online rooms are temporarily unavailable. Practice mode is still available.":
     "在线房间暂不可用，仍可进行人机练习。",
@@ -561,7 +559,8 @@ export const messages = {
   "Method not allowed.": "不支持此操作。",
   "Choose Create Room to begin.": "请选择“创建房间”开始。",
   "Invalid room code.": "房间码无效。",
-  "Invalid promotion setting.": "升级设置无效。",
+  "Too many new rooms from this connection. Wait a minute and try again.":
+    "当前网络创建房间过于频繁，请稍等一分钟再试。",
   "That room code was just taken. Please create another room.":
     "此房间码刚被占用，请创建另一个房间。",
   "That room code was just taken. Please try again.":
@@ -631,7 +630,7 @@ export function combo(text) {
 const ordinal = (s) =>
   ({ "1st": "头游", "2nd": "二游", "3rd": "三游", "4th": "末游" })[s] || s;
 const patterns = [
-  [/^HAND (\d+)$/, (_, n) => `第 ${n} 局`],
+  [/^Hand (\d+)$/, (_, n) => `第 ${n} 局`],
   [/^Playing Level (.+)$/, (_, r) => `当前级数 ${r}`],
   [/^(.+)♥ is wild$/, (_, r) => `${r}♥ 为逢人配`],
   [
@@ -654,10 +653,7 @@ const patterns = [
   [/^Play (\d+) cards?$/, (_, n) => `出 ${n} 张牌`],
   [/^(\d+) selected$/, (_, n) => `已选 ${n} 张`],
   [/^Room ([A-Z2-9]{8}) · Connected$/, (_, code) => `房间 ${code} · 已连接`],
-  [
-    /^(\d)\/4 players · Double-up \+(\d)$/,
-    (_, n, d) => `${n}/4 位玩家 · 双上升 ${d} 级`,
-  ],
+  [/^(\d)\/4 players$/, (_, n) => `${n}/4 位玩家`],
   [/^· You$/, () => "· 你"],
   [
     /^AI · (Beginner|Medium|Hard|Expert)$/,
@@ -774,6 +770,25 @@ export function translate(text, language = "zh-CN") {
   return result === undefined ? text : text.replace(trimmed, () => result);
 }
 
+const TRANSLATED_ATTRIBUTES = ["placeholder", "aria-label", "title"];
+// What the page and the language button say while each language is showing.
+const LANGUAGE_LABELS = {
+  en: {
+    documentTitle: "Guandan — The Partnership Table",
+    toggleText: "中文",
+    toggleLang: "zh-CN",
+    toggleAriaLabel: "Switch to Chinese",
+    toggleTitle: "Language: English → 中文",
+  },
+  "zh-CN": {
+    documentTitle: "掼蛋 — 四人同桌，搭档同行",
+    toggleText: "English",
+    toggleLang: "en",
+    toggleAriaLabel: "切换为英文",
+    toggleTitle: "语言：中文 → English",
+  },
+};
+
 export function installLanguageToggle(doc = document, storage) {
   const key = "guandan-language";
   let language = "en";
@@ -787,58 +802,62 @@ export function installLanguageToggle(doc = document, storage) {
     attributeOriginals = new WeakMap();
   const excluded = (el) =>
     el.closest('[translate="no"], script, style, [data-language-toggle]');
-  function localize() {
-    observer.disconnect();
+  // The original text behind a node or attribute, unless the page has
+  // replaced it since we last translated it.
+  const sourceOf = (current, record) =>
+    record && record.output === current ? record.source : current;
+  function localizeTextNodes() {
     const walker = doc.createTreeWalker(doc.body, 4);
     let node;
     while ((node = walker.nextNode())) {
       if (excluded(node.parentElement)) continue;
-      const previous = originals.get(node),
-        source =
-          previous && node.data === previous.output
-            ? previous.source
-            : node.data;
+      const source = sourceOf(node.data, originals.get(node));
       const output = translate(source, language);
       originals.set(node, { source, output });
       if (node.data !== output) node.data = output;
     }
+  }
+  function localizeAttribute(el, attribute, records) {
+    if (!el.hasAttribute(attribute)) return;
+    const value = el.getAttribute(attribute),
+      source = sourceOf(value, records[attribute]),
+      output = translate(source, language);
+    records[attribute] = { source, output };
+    if (value !== output) el.setAttribute(attribute, output);
+  }
+  function localizeAttributes() {
     for (const el of doc.body.querySelectorAll(
       "[placeholder],[aria-label],[title]",
     )) {
       if (excluded(el)) continue;
       const records = attributeOriginals.get(el) || {};
-      for (const attribute of ["placeholder", "aria-label", "title"]) {
-        if (!el.hasAttribute(attribute)) continue;
-        const value = el.getAttribute(attribute),
-          prior = records[attribute],
-          source = prior && prior.output === value ? prior.source : value,
-          output = translate(source, language);
-        records[attribute] = { source, output };
-        if (value !== output) el.setAttribute(attribute, output);
-      }
+      for (const attribute of TRANSLATED_ATTRIBUTES)
+        localizeAttribute(el, attribute, records);
       attributeOriginals.set(el, records);
     }
+  }
+  function updateLanguageControls() {
+    const labels = LANGUAGE_LABELS[language];
     doc.documentElement.lang = language;
-    doc.title =
-      language === "en"
-        ? "Guandan — The Partnership Table"
-        : "掼蛋 — 四人同桌，搭档同行";
+    doc.title = labels.documentTitle;
     for (const button of doc.querySelectorAll("[data-language-toggle]")) {
-      button.textContent = language === "en" ? "中文" : "English";
-      button.lang = language === "en" ? "zh-CN" : "en";
-      button.setAttribute(
-        "aria-label",
-        language === "en" ? "Switch to Chinese" : "切换为英文",
-      );
-      button.title =
-        language === "en" ? "Language: English → 中文" : "语言：中文 → English";
+      button.textContent = labels.toggleText;
+      button.lang = labels.toggleLang;
+      button.setAttribute("aria-label", labels.toggleAriaLabel);
+      button.title = labels.toggleTitle;
     }
+  }
+  function localize() {
+    observer.disconnect();
+    localizeTextNodes();
+    localizeAttributes();
+    updateLanguageControls();
     observer.observe(doc.body, {
       subtree: true,
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["placeholder", "aria-label", "title"],
+      attributeFilter: TRANSLATED_ATTRIBUTES,
     });
   }
   const observer = new MutationObserver(localize);

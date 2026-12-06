@@ -5,6 +5,7 @@ import {
   recordScore,
   nextMatchScorebook,
   rotateScorebook,
+  promotionFor,
 } from "./dist/scorebook.js";
 import { Game } from "./dist/engine.js";
 
@@ -37,14 +38,22 @@ test("scorebook counts partners, individual firsts and zero-sum net points once 
   assert.deepEqual(readScorebook({ points: ["bad"] }), emptyScorebook());
 });
 
-test("engine records scoring independently from the optional four-level double-up", () => {
-  const g = new Game({ doubleUp: 4 });
-  g.round = 1;
-  g.order = [0, 2];
-  g.endRound();
-  assert.equal(g.result.delta, 4);
-  assert.deepEqual(g.scorebook.points, [3, 0]);
-  assert.deepEqual(g.scorebook.handWins, [1, 0]);
+test("a finish earns the same levels and scoreboard points: +3, +2, +1", () => {
+  for (const [order, partnerPlace, levels] of [
+    [[0, 2], 2, 3],
+    [[0, 1, 2], 3, 2],
+    [[0, 1, 3], 4, 1],
+  ]) {
+    const g = new Game();
+    g.round = 1;
+    g.order = order;
+    g.endRound();
+    assert.equal(g.result.partnerPlace, partnerPlace);
+    assert.equal(g.result.delta, levels);
+    assert.equal(promotionFor(partnerPlace), levels);
+    assert.deepEqual(g.scorebook.points, [levels, 0]);
+    assert.deepEqual(g.levels, [2 + levels, 2]);
+  }
 });
 import assert from "node:assert/strict";
 import { parseStats, recordMatch, practiceStats } from "./dist/stats.js";

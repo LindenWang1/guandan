@@ -12,6 +12,7 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 | `engine.js` | Shared rules: legal combinations, wild cards, bombs, tribute (with a record of each hand's tribute cards), levels; Beginner/Medium/Hard AI |
 | `expert-ai.js` | Expert AI: hand planning, played-card tracking, `DEFAULT_WEIGHTS`, tribute-return choice |
 | `card-view.js` | Card markup used by the hand, the table, grouped cards and the played-card history; outlines a received tribute card |
+| `icons.js` | Inline Phosphor icons (MIT), such as the robot that marks an AI seat |
 | `table-status.js` | Per-seat labels: to play, passed, cards on table, finished, place |
 | `online.js` | Room connection, saved seat, retries and stale-response protection |
 | `practice-session.js`, `stats.js` | Saving practice games on the device; win statistics |

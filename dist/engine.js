@@ -1,5 +1,9 @@
-import { emptyScorebook, recordScore } from "./scorebook.js";
+import { emptyScorebook, promotionFor, recordScore } from "./scorebook.js";
 import { chooseExpert } from "./expert-ai.js";
+// A move the rules do not allow. Its message is written for the player.
+export class RuleError extends Error {
+  name = "RuleError";
+}
 export const SUITS = ["♠", "♥", "♣", "♦"];
 export const names = ["You", "River", "Jade", "Lotus"];
 export const rankName = (r) =>
@@ -16,6 +20,9 @@ export function returnableCards(hand, receivedId = null) {
   const low = others.filter((c) => c.r <= RETURN_MAX);
   return low.length ? low : others.length ? others : hand;
 }
+// The card handed back when nobody chooses: the lowest one the rule allows.
+export const lowestReturnable = (hand, receivedId, level) =>
+  sorted(returnableCards(hand, receivedId), level)[0];
 export function deck() {
   let a = [];
   for (let d = 0; d < 2; d++) {
@@ -43,89 +50,109 @@ export function sorted(cards, l, suit = false) {
   );
 }
 const templateCache = new Map();
+// Bomb tiers: 4 and 5 of a kind sit below a straight flush (6), so 6 or more
+// of a kind start one tier higher.
+const bombTier = (n) => (n < 6 ? n : n + 1);
+// Run shapes: [type, ranks in a row, copies of each rank].
+const RUN_SHAPES = [
+  ["Straight", 5, 1],
+  ["Tube", 3, 2],
+  ["Plate", 2, 3],
+];
+// Runs use natural order; a start of 1 means the Ace plays low.
+const runRanks = (start, length, copies) =>
+  Array.from({ length }, (_, i) => (start + i === 1 ? 14 : start + i)).flatMap(
+    (r) => Array(copies).fill(r),
+  );
+function addRankTemplates(add, r, l) {
+  const value = strength(r, l);
+  add("Single", [r], value);
+  add("Pair", [r, r], value);
+  if (r > 14) return;
+  add("Triple", [r, r, r], value);
+  for (let p = 2; p <= 16; p++)
+    if (p !== r) add("Full house", [r, r, r, p, p], value);
+  for (let n = 4; n <= 10; n++)
+    add(`${n}-card bomb`, Array(n).fill(r), value, bombTier(n));
+}
+function addRunTemplates(add, [type, length, copies]) {
+  for (let start = 1; start <= 15 - length; start++) {
+    const ranks = runRanks(start, length, copies),
+      top = start + length - 1;
+    add(type, ranks, top);
+    if (type === "Straight")
+      for (const s of SUITS) add("Straight flush", ranks, top, 6, s);
+  }
+}
 export function templates(l) {
   if (templateCache.has(l)) return templateCache.get(l);
   const t = [];
   const add = (type, ranks, value, bomb = 0, suit = null) =>
     t.push({ type, ranks, value, bomb, suit });
-  for (let r = 2; r <= 16; r++) {
-    add("Single", [r], strength(r, l));
-    add("Pair", [r, r], strength(r, l));
-    if (r <= 14) {
-      add("Triple", [r, r, r], strength(r, l));
-      for (let p = 2; p <= 16; p++)
-        if (p !== r) add("Full house", [r, r, r, p, p], strength(r, l));
-      for (let n = 4; n <= 10; n++)
-        add(
-          `${n}-card bomb`,
-          Array(n).fill(r),
-          strength(r, l),
-          n < 6 ? n : n + 1,
-        );
-    }
-  }
-  for (const [type, n, k] of [
-    ["Straight", 5, 1],
-    ["Tube", 3, 2],
-    ["Plate", 2, 3],
-  ]) {
-    for (let start = 1; start <= 15 - n; start++) {
-      const ranks = Array.from({ length: n }, (_, i) =>
-        start + i === 1 ? 14 : start + i,
-      ).flatMap((r) => Array(k).fill(r));
-      const top = start + n - 1;
-      add(type, ranks, top);
-      if (type === "Straight")
-        for (const s of SUITS) add("Straight flush", ranks, top, 6, s);
-    }
-  }
+  for (let r = 2; r <= 16; r++) addRankTemplates(add, r, l);
+  for (const shape of RUN_SHAPES) addRunTemplates(add, shape);
   add("Four-joker bomb", [15, 15, 16, 16], 99, 12);
   templateCache.set(l, t);
   return t;
 }
-function fill(hand, t, l) {
-  if (t.ranks.length > hand.length) return null;
-  const w = hand.filter((c) => wild(c, l)),
+// A natural card of the rank (and suit, for a flush), else a wild heart.
+// Wild hearts never stand in for a joker.
+function cardFor(r, t, natural, wilds, used) {
+  const match = natural.find(
+    (c) => c.r === r && (!t.suit || c.s === t.suit) && !used.has(c.id),
+  );
+  if (match || r >= 15) return match;
+  return wilds.find((c) => !used.has(c.id));
+}
+function assignCards(hand, t, l) {
+  const wilds = hand.filter((c) => wild(c, l)),
     natural = hand.filter((c) => !wild(c, l));
-  let used = new Set(),
+  const used = new Set(),
     cards = [],
     as = [];
   for (const r of t.ranks) {
-    let c = natural.find(
-      (c) => c.r === r && (!t.suit || c.s === t.suit) && !used.has(c.id),
-    );
-    if (!c) {
-      if (r >= 15) return null;
-      c = w.find((c) => !used.has(c.id));
-    }
+    const c = cardFor(r, t, natural, wilds, used);
     if (!c) return null;
     used.add(c.id);
     cards.push(c);
     as.push({ r, s: t.suit || c.s });
   }
-  if (t.type === "Single" && wild(cards[0], l) && t.ranks[0] !== l) return null;
-  if (t.type === "Pair" && cards.every((c) => wild(c, l)) && t.ranks[0] !== l)
-    return null;
-  if (t.type === "Straight" && new Set(as.map((c) => c.s)).size === 1) {
-    const wi = cards.findIndex((c) => wild(c, l));
-    if (wi >= 0) as[wi].s = SUITS.find((s) => s !== as[0].s);
-    else {
-      // A hand may contain both a flush and a mixed-suit straight of the same ranks.
-      const alternate = natural.find(
-        (c) => t.ranks.includes(c.r) && c.s !== as[0].s && !used.has(c.id),
-      );
-      if (!alternate) return null;
-      const index = t.ranks.indexOf(alternate.r);
-      cards[index] = alternate;
-      as[index] = { r: alternate.r, s: alternate.s };
-    }
+  return { cards, as, natural, used };
+}
+// A wild alone, or a pair of wilds, can only be the level rank itself.
+function wildsOnlyAsLevel(t, cards, l) {
+  if (t.ranks[0] === l) return true;
+  if (t.type === "Single") return !wild(cards[0], l);
+  return t.type !== "Pair" || !cards.every((c) => wild(c, l));
+}
+// A plain straight must mix suits, or it would be a straight flush. Returns
+// false when the hand cannot make the mixed version.
+function mixStraightSuits(t, { cards, as, natural, used }, l) {
+  if (t.type !== "Straight" || new Set(as.map((c) => c.s)).size !== 1)
+    return true;
+  const wildIndex = cards.findIndex((c) => wild(c, l));
+  if (wildIndex >= 0) {
+    as[wildIndex].s = SUITS.find((s) => s !== as[0].s);
+    return true;
   }
-  return {
-    ...t,
-    cards,
-    as,
-    key: `${t.type}/${t.value}/${t.suit || ""}${t.type === "Full house" ? "/" + t.ranks[3] : ""}`,
-  };
+  // A hand may contain both a flush and a mixed-suit straight of the same ranks.
+  const alternate = natural.find(
+    (c) => t.ranks.includes(c.r) && c.s !== as[0].s && !used.has(c.id),
+  );
+  if (!alternate) return false;
+  const index = t.ranks.indexOf(alternate.r);
+  cards[index] = alternate;
+  as[index] = { r: alternate.r, s: alternate.s };
+  return true;
+}
+const moveKey = (t) =>
+  `${t.type}/${t.value}/${t.suit || ""}${t.type === "Full house" ? "/" + t.ranks[3] : ""}`;
+function fill(hand, t, l) {
+  if (t.ranks.length > hand.length) return null;
+  const picked = assignCards(hand, t, l);
+  if (!picked || !wildsOnlyAsLevel(t, picked.cards, l)) return null;
+  if (!mixStraightSuits(t, picked, l)) return null;
+  return { ...t, cards: picked.cards, as: picked.as, key: moveKey(t) };
 }
 export function beats(a, b) {
   if (!b) return true;
@@ -155,21 +182,56 @@ export function label(m) {
   );
   return `${name}${m.type === "Four-joker bomb" ? "" : ` · ${rankName(m.ranks[0])}${["Straight", "Straight flush", "Tube", "Plate"].includes(m.type) ? "–" + rankName(m.value) : ""}`}`;
 }
-export function chooseAI(g, p, difficulty = "normal", random = Math.random) {
+// A combination with its suit, as named on a group heading.
+export const suitedLabel = (m) => `${label(m)}${m.suit ? " " + m.suit : ""}`;
+// A choice between readings of the same cards: the full house names its pair.
+export const declarationLabel = (m) =>
+  `${suitedLabel(m)}${m.type === "Full house" ? ` + ${rankName(m.ranks[3])} Pair` : ""}`;
+// The partner of player p played the combination currently on the table.
+export const partnerWinning = (g, p) =>
+  !!g.trick && g.trick.player % 2 === p % 2;
+const opponentNearlyOut = (g, p) =>
+  g.hands.some((h, i) => i % 2 !== p % 2 && h.length > 0 && h.length <= 5);
+function rankCounts(cards) {
+  const counts = new Map();
+  for (const c of cards) counts.set(c.r, (counts.get(c.r) || 0) + 1);
+  return counts;
+}
+// Cost of what is left of one rank after a play: loose singles, broken bombs
+// and broken pairs all make the rest of the hand harder to play.
+function leftoverCost(r, count, had) {
+  const looseSingle = count === 1 && r < 15 ? 3 : 0;
+  if (had >= 4 && count < 4) return looseSingle + 16;
+  if (had >= 2 && count === 1) return looseSingle + 4;
+  return looseSingle;
+}
+// Hard uses only this player's cards and public counts, never opponents' faces.
+function shapeCost(hand, m) {
+  const used = new Set(m.cards.map((c) => c.id));
+  const before = rankCounts(hand),
+    after = rankCounts(hand.filter((c) => !used.has(c.id)));
+  let cost = 0;
+  for (const [r, count] of after) cost += leftoverCost(r, count, before.get(r));
+  return cost;
+}
+// Lower is better. Beginner, Medium and Hard share this score; Hard adds shape.
+function simpleScorer(g, p, difficulty) {
   const hand = g.hands[p],
-    options = moves(hand, g.level, g.trick?.move);
-  if (!options.length) return null;
-  const finish = options.find((m) => m.cards.length === hand.length);
-  if (finish) return finish;
-  if (difficulty === "expert") return chooseExpert(g, p);
-  if (g.trick && g.trick.player % 2 === p % 2) return null;
-  if (difficulty === "easy" && random() < 0.6)
-    return options[
-      Math.min(options.length - 1, Math.floor(random() * options.length))
-    ];
-  const threat = g.hands.some(
-    (h, i) => i % 2 !== p % 2 && h.length > 0 && h.length <= 5,
-  );
+    bombCost = opponentNearlyOut(g, p) ? 22 : 85,
+    lengthWeight = g.trick ? 1 : 5,
+    withShape = difficulty === "hard";
+  return (m) => {
+    const wildCost = m.cards.filter((c) => wild(c, g.level)).length * 5;
+    return (
+      (withShape ? shapeCost(hand, m) : 0) +
+      (m.bomb ? bombCost : 0) +
+      m.value * 0.65 -
+      m.cards.length * lengthWeight +
+      wildCost
+    );
+  };
+}
+function lowestScoring(options, score) {
   let best = options[0],
     bestScore = score(best);
   for (const candidate of options.slice(1)) {
@@ -180,43 +242,30 @@ export function chooseAI(g, p, difficulty = "normal", random = Math.random) {
     }
   }
   return best;
-  function score(m) {
-    const wildCost = m.cards.filter((c) => wild(c, g.level)).length * 5;
-    // Hard uses only this player's cards and public counts, never opponents' faces.
-    let shapeCost = 0;
-    if (difficulty === "hard") {
-      const used = new Set(m.cards.map((c) => c.id));
-      const before = new Map(),
-        after = new Map();
-      for (const c of hand) {
-        before.set(c.r, (before.get(c.r) || 0) + 1);
-        if (!used.has(c.id)) after.set(c.r, (after.get(c.r) || 0) + 1);
-      }
-      for (const [r, count] of after) {
-        if (count === 1 && r < 15) shapeCost += 3;
-        if (before.get(r) >= 4 && count < 4) shapeCost += 16;
-        else if (before.get(r) >= 2 && count === 1) shapeCost += 4;
-      }
-    }
-    return (
-      shapeCost +
-      (m.bomb ? (threat ? 22 : 85) : 0) +
-      m.value * 0.65 -
-      m.cards.length * (g.trick ? 1 : 5) +
-      wildCost
-    );
-  }
+}
+// Beginner plays a random legal move 60% of the time.
+const randomPick = (options, random) =>
+  options[Math.min(options.length - 1, Math.floor(random() * options.length))];
+export function chooseAI(g, p, difficulty = "normal", random = Math.random) {
+  const hand = g.hands[p],
+    options = moves(hand, g.level, g.trick?.move);
+  if (!options.length) return null;
+  const finish = options.find((m) => m.cards.length === hand.length);
+  if (finish) return finish;
+  if (difficulty === "expert") return chooseExpert(g, p);
+  if (partnerWinning(g, p)) return null;
+  if (difficulty === "easy" && random() < 0.6)
+    return randomPick(options, random);
+  return lowestScoring(options, simpleScorer(g, p, difficulty));
 }
 export class Game {
   constructor({
-    doubleUp = 3,
     random = Math.random,
     manualTribute = false,
     playerNames = names,
   } = {}) {
     this.manualTribute = manualTribute;
     this.names = [...playerNames];
-    this.doubleUp = doubleUp;
     this.random = random;
     this.levels = [2, 2];
     this.failures = [0, 0];
@@ -246,7 +295,7 @@ export class Game {
   }
   deal() {
     if (!["ready", "round-over"].includes(this.phase))
-      throw Error("Finish this hand first.");
+      throw new RuleError("Finish this hand first.");
     this.round++;
     this.level = this.levels[this.declarer];
     this.hands = [[], [], [], []];
@@ -315,10 +364,11 @@ export class Game {
       if (receiver === 0 || this.manualTribute)
         this.returns.push({ from: receiver, to: t.p, received: t.card.id });
       else {
-        let back = sorted(
-          returnableCards(this.hands[receiver], t.card.id),
+        const back = lowestReturnable(
+          this.hands[receiver],
+          t.card.id,
           this.level,
-        )[0];
+        );
         this.hands[receiver] = this.hands[receiver].filter(
           (c) => c.id !== back.id,
         );
@@ -337,15 +387,15 @@ export class Game {
     if (this.returns.length) this.phase = "tribute";
   }
   returnTribute(id, p = 0) {
-    if (this.phase !== "tribute") throw Error("No tribute to return.");
+    if (this.phase !== "tribute") throw new RuleError("No tribute to return.");
     const ix = this.returns.findIndex((x) => (x.from ?? 0) === p);
-    if (ix < 0) throw Error("You have no tribute to return.");
+    if (ix < 0) throw new RuleError("You have no tribute to return.");
     const c = this.hands[p].find((c) => c.id === id);
-    if (!c) throw Error("Select one card from your hand.");
+    if (!c) throw new RuleError("Select one card from your hand.");
     // Same rule the AI uses: a low card other than the tribute just received.
     const received = this.returns[ix].received;
     if (!returnableCards(this.hands[p], received).some((x) => x.id === id))
-      throw Error("Return a card of 10 or lower.");
+      throw new RuleError("Return a card of 10 or lower.");
     const [item] = this.returns.splice(ix, 1);
     this.hands[p] = this.hands[p].filter((c) => c.id !== id);
     this.hands[item.to].push(c);
@@ -360,17 +410,22 @@ export class Game {
     );
     if (!this.returns.length) this.phase = "playing";
   }
-  play(p, ids, key) {
+  // The combination player p's chosen cards make; a RuleError says why not.
+  chosenMove(p, ids, key) {
     if (this.phase !== "playing" || this.turn !== p || !this.hands[p].length)
-      throw Error("It is not your turn.");
+      throw new RuleError("It is not your turn.");
     if (new Set(ids).size !== ids.length)
-      throw Error("A card cannot be used twice.");
+      throw new RuleError("A card cannot be used twice.");
     const cards = ids.map((id) => this.hands[p].find((c) => c.id === id));
     if (!ids.length || cards.some((c) => !c))
-      throw Error("Choose cards from your hand.");
+      throw new RuleError("Choose cards from your hand.");
     const legal = moves(cards, this.level, this.trick?.move, true);
-    let move = key ? legal.find((m) => m.key === key) : legal[0];
-    if (!move) throw Error("That combination cannot beat the table.");
+    const move = key ? legal.find((m) => m.key === key) : legal[0];
+    if (!move) throw new RuleError("That combination cannot beat the table.");
+    return move;
+  }
+  play(p, ids, key) {
+    const move = this.chosenMove(p, ids, key);
     this.hands[p] = this.hands[p].filter((c) => !ids.includes(c.id));
     this.trick = { player: p, move };
     this.lastActualMove = { player: p, move };
@@ -378,26 +433,30 @@ export class Game {
     this.passes = 0;
     this.lastMoves[p] = label(move);
     this.log(`${this.names[p]} plays ${label(move)}.`);
-    if (!this.hands[p].length) {
-      this.finishMoves[p] = move;
-      this.order.push(p);
-      this.log(
-        `${this.names[p]} finishes ${this.order.length}${["", "st", "nd", "rd", "th"][this.order.length]}.`,
-      );
-      if (this.order.some((i) => this.order.includes((i + 2) % 4))) {
-        this.endRound();
-        return move;
-      }
-    }
+    if (!this.hands[p].length && this.goOut(p, move)) return move;
     this.turn = (p + 1) % 4;
     this.skipFinished();
     return move;
   }
+  // Player p has emptied their hand. Returns true when that ends the hand,
+  // which happens once both partners of one team are out.
+  goOut(p, move) {
+    this.finishMoves[p] = move;
+    this.order.push(p);
+    this.log(
+      `${this.names[p]} finishes ${this.order.length}${["", "st", "nd", "rd", "th"][this.order.length]}.`,
+    );
+    if (!this.order.some((i) => this.order.includes((i + 2) % 4))) return false;
+    this.endRound();
+    return true;
+  }
   pass(p) {
     if (this.phase !== "playing" || this.turn !== p)
-      throw Error("It is not your turn.");
+      throw new RuleError("It is not your turn.");
     if (!this.trick)
-      throw Error("Lead a combination; you cannot pass on an empty table.");
+      throw new RuleError(
+        "Lead a combination; you cannot pass on an empty table.",
+      );
     this.doPass(p);
     this.skipFinished();
   }
@@ -427,6 +486,27 @@ export class Game {
       this.doPass(this.turn);
     }
   }
+  // A failed attempt at Ace by the level team. Returns true when it sends
+  // them back to 2: after three failures, or when the other side went out
+  // first with a play made entirely of aces.
+  failAce(winner, firstOut) {
+    const team = this.declarer;
+    this.failures[team]++;
+    const allAces =
+      winner !== team &&
+      this.finishMoves[firstOut]?.as.every((c) => c.r === 14);
+    if (this.failures[team] < 3 && !allAces) return false;
+    this.levels[team] = 2;
+    this.failures[team] = 0;
+    return true;
+  }
+  // Winners always climb from their own level; a demoted Ace team that
+  // still won the hand stays on 2 rather than climbing straight back.
+  promote(winner, delta, demotion) {
+    if (winner !== this.declarer || !demotion)
+      this.levels[winner] = Math.min(14, this.levels[winner] + delta);
+    this.declarer = winner;
+  }
   endRound() {
     const order = [
         ...this.order,
@@ -434,36 +514,25 @@ export class Game {
       ],
       winner = order[0] % 2,
       partnerPlace = order.indexOf((order[0] + 2) % 4) + 1,
-      delta = partnerPlace === 2 ? this.doubleUp : partnerPlace === 3 ? 2 : 1;
-    const oldLevel = this.level,
-      oldDeclarer = this.declarer;
-    let gameWon =
-      winner === oldDeclarer && oldLevel === 14 && partnerPlace <= 3;
-    let demotion = false;
-    if (oldLevel === 14 && !gameWon) {
-      this.failures[oldDeclarer]++;
-      const allAces =
-        winner !== oldDeclarer &&
-        this.finishMoves[order[0]]?.as.every((c) => c.r === 14);
-      if (this.failures[oldDeclarer] >= 3 || allAces) {
-        this.levels[oldDeclarer] = 2;
-        this.failures[oldDeclarer] = 0;
-        demotion = true;
-      }
-    }
-    if (!gameWon) {
-      // Winners always climb from their own level; a demoted Ace team that
-      // still won the hand stays on 2 rather than climbing straight back.
-      if (winner !== oldDeclarer || !demotion)
-        this.levels[winner] = Math.min(14, this.levels[winner] + delta);
-      this.declarer = winner;
-    }
+      delta = promotionFor(partnerPlace),
+      atAce = this.level === 14;
+    const gameWon = winner === this.declarer && atAce && partnerPlace <= 3;
+    const demotion = atAce && !gameWon && this.failAce(winner, order[0]);
+    if (!gameWon) this.promote(winner, delta, demotion);
     this.result = { order, winner, partnerPlace, delta, gameWon, demotion };
     this.scorebook = recordScore(this.scorebook, this.result, this.round);
     this.phase = gameWon ? "game-over" : "round-over";
-    this.log(
-      `${this.manualTribute ? (winner === 0 ? "Team A" : "Team B") : winner === 0 ? "Your team" : "Opponents"} wins 1–${partnerPlace}${gameWon ? " and wins the game!" : `. Now level ${rankName(this.levels[winner])}.`}`,
-    );
+    const outcome = gameWon
+      ? " and wins the game!"
+      : `. Now level ${rankName(this.levels[winner])}.`;
+    this.log(`${this.teamName(winner)} wins 1–${partnerPlace}${outcome}`);
     if (demotion) this.log("Failed Ace team returns to level 2.");
+  }
+  // Online tables name teams A and B; practice names them from your side.
+  teamName(team) {
+    const names = this.manualTribute
+      ? ["Team A", "Team B"]
+      : ["Your team", "Opponents"];
+    return names[team];
   }
 }

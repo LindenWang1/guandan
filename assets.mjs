@@ -5,6 +5,7 @@ export const clientFiles = [
   "style.css",
   "app.js",
   "card-view.js",
+  "icons.js",
   "boot.js",
   "engine.js",
   "expert-ai.js",

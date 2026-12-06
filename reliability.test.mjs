@@ -78,6 +78,20 @@ test("practice saves reject damaged data, duplicate cards and injected methods",
   data.state.play = "broken";
   assert.equal(typeof restorePractice(JSON.stringify(data)).play, "function");
 });
+test("a game saved with the removed +4 setting still loads and climbs +3", () => {
+  const game = new Game();
+  game.deal();
+  for (const doubleUp of [3, 4, undefined]) {
+    const data = JSON.parse(snapshot(game));
+    data.state.doubleUp = doubleUp;
+    const restored = restorePractice(JSON.stringify(data));
+    assert(restored, `doubleUp ${doubleUp}`);
+    assert.equal("doubleUp" in restored, false);
+    restored.order = [0, 2];
+    restored.endRound();
+    assert.equal(restored.result.delta, 3);
+  }
+});
 test("practice writes only when state changes and safely handles disabled storage", () => {
   let writes = 0;
   const storage = { setItem: () => writes++ };
@@ -222,4 +236,31 @@ test("native browser fetch retains its global receiver", async (t) => {
   );
   c.credentials = seat;
   assert.equal((await c.request()).room.version, 1);
+});
+
+test("a hidden tab checks the room rarely and an AI turn quickly", () => {
+  let hidden = false;
+  const delays = [];
+  const room = new OnlineRoom(
+    () => {},
+    () => {},
+    {
+      storage: memory(),
+      setTimer: (_, ms) => delays.push(ms),
+      clearTimer() {},
+      isHidden: () => hidden,
+    },
+  );
+  room.latest = {
+    room: { seat: 0, members: [{}, { ai: true }, {}, {}] },
+    game: { phase: "playing", turn: 0 },
+  };
+  room.poll();
+  room.latest.game.turn = 1;
+  room.poll();
+  hidden = true;
+  room.poll();
+  room.failures = 1;
+  room.poll();
+  assert.deepEqual(delays, [1800, 900, 10000, 15000]);
 });

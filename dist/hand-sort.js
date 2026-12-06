@@ -13,6 +13,12 @@ export const SORT_LABELS = {
 export const validSort = (mode) => (SORT_MODES.includes(mode) ? mode : "rank");
 
 const runRank = (i) => (i === 1 ? 14 : i);
+// Run shapes: [ranks in a row, copies of each rank].
+const RUN_SHAPES = [
+  [5, 1],
+  [3, 2],
+  [2, 3],
+];
 const ids = (cards) => new Set(cards.map((c) => c.id));
 const without = (pool, cards) => {
   const gone = ids(cards);
@@ -130,87 +136,109 @@ function bestRuns(counts) {
     }
     return plays - Math.min(triples, pairs);
   };
+  const runAvailable = (start, length, copies) => {
+    for (let i = 0; i < length; i++)
+      if (counts[runRank(start + i)] < copies) return false;
+    return true;
+  };
+  const shiftRun = (start, length, change) => {
+    for (let i = 0; i < length; i++) counts[runRank(start + i)] += change;
+  };
+  // Improves on best by lifting out one more run, if any run helps.
+  const withAnotherRun = (depth, best) => {
+    for (const [length, copies] of RUN_SHAPES)
+      for (let start = 1; start + length - 1 <= 14; start++) {
+        if (!runAvailable(start, length, copies)) continue;
+        shiftRun(start, length, -copies);
+        const next = search(depth + 1);
+        shiftRun(start, length, copies);
+        if (next.plays + 1 < best.plays)
+          best = {
+            plays: next.plays + 1,
+            runs: [[length, copies, start], ...next.runs],
+          };
+      }
+    return best;
+  };
   const search = (depth) => {
     const key = counts.join(",") + "|" + depth;
     if (memo.has(key)) return memo.get(key);
     let best = { plays: cost(), runs: [] };
-    if (depth < 4)
-      for (const [len, k] of [
-        [5, 1],
-        [3, 2],
-        [2, 3],
-      ])
-        for (let start = 1; start + len - 1 <= 14; start++) {
-          let ok = true;
-          for (let i = 0; i < len && ok; i++)
-            ok = counts[runRank(start + i)] >= k;
-          if (!ok) continue;
-          for (let i = 0; i < len; i++) counts[runRank(start + i)] -= k;
-          const next = search(depth + 1);
-          for (let i = 0; i < len; i++) counts[runRank(start + i)] += k;
-          if (next.plays + 1 < best.plays)
-            best = {
-              plays: next.plays + 1,
-              runs: [[len, k, start], ...next.runs],
-            };
-        }
+    if (depth < 4) best = withAnotherRun(depth, best);
     memo.set(key, best);
     return best;
   };
   return search(0).runs;
 }
 
+// Auto-Group works through a pool of loose cards, setting aside bombs and
+// runs as it finds them.
+function setAsideStraightFlushes(group) {
+  for (const run of naturalStraightFlushes(group.pool)) {
+    group.pool = without(group.pool, run);
+    group.bombs.push(run);
+  }
+}
+function setAsideRankBombs(group) {
+  for (let r = 2; r <= 14; r++) {
+    const set = group.pool.filter((c) => c.r === r);
+    if (set.length < 4) continue;
+    group.pool = without(group.pool, set);
+    group.bombs.unshift(set);
+  }
+}
+// The cards for one run, lowest suit first at each rank.
+function runCards(pool, [length, copies, start], level) {
+  const cards = [];
+  for (let i = 0; i < length; i++) {
+    const r = runRank(start + i),
+      picked = sorted(
+        pool.filter((c) => c.r === r && !cards.includes(c)),
+        level,
+        true,
+      ).slice(0, copies);
+    cards.push(...picked);
+  }
+  return cards;
+}
+function setAsideRuns(group, level) {
+  const counts = Array(15).fill(0);
+  for (const c of group.pool) if (c.r <= 14) counts[c.r]++;
+  for (const run of bestRuns(counts)) {
+    const cards = runCards(group.pool, run, level);
+    group.runs.push(cards);
+    group.pool = without(group.pool, cards);
+  }
+}
+
 // One-tap organizing: bombs (four jokers, natural straight flushes, rank
 // bombs), the runs that leave the fewest plays, then triples. Wild cards,
 // pairs and singles stay loose so you keep their flexibility.
 export function autoGroup(hand, level) {
-  let pool = hand.filter((c) => !wild(c, level));
-  const out = [];
+  const group = {
+    pool: hand.filter((c) => !wild(c, level)),
+    runs: [],
+    bombs: [],
+    out: [],
+  };
+  const jokers = group.pool.filter((c) => c.r >= 15);
+  setAsideStraightFlushes(group);
+  setAsideRankBombs(group);
+  setAsideRuns(group, level);
   const keep = (cards, type) => {
     const m = moves(cards, level, null, true).find(
       (m) => !type || m.type === type,
     );
-    if (m) {
-      out.push(m);
-      pool = without(pool, cards);
-    }
+    if (!m) return;
+    group.out.push(m);
+    group.pool = without(group.pool, cards);
   };
-  const runs = [],
-    bombs = [];
-  const jokers = pool.filter((c) => c.r >= 15);
-  for (const run of naturalStraightFlushes(pool)) {
-    pool = without(pool, run);
-    bombs.push(run);
-  }
+  for (const cards of group.runs) keep(cards);
   for (let r = 2; r <= 14; r++) {
-    const set = pool.filter((c) => c.r === r);
-    if (set.length >= 4) {
-      pool = without(pool, set);
-      bombs.unshift(set);
-    }
-  }
-  const counts = Array(15).fill(0);
-  for (const c of pool) if (c.r <= 14) counts[c.r]++;
-  for (const [len, k, start] of bestRuns(counts)) {
-    const cards = [];
-    for (let i = 0; i < len; i++) {
-      const r = runRank(start + i),
-        picked = sorted(
-          pool.filter((c) => c.r === r && !cards.includes(c)),
-          level,
-          true,
-        ).slice(0, k);
-      cards.push(...picked);
-    }
-    runs.push(cards);
-    pool = without(pool, cards);
-  }
-  for (const cards of runs) keep(cards);
-  for (let r = 2; r <= 14; r++) {
-    const set = pool.filter((c) => c.r === r);
+    const set = group.pool.filter((c) => c.r === r);
     if (set.length === 3) keep(set, "Triple");
   }
-  for (const cards of bombs) keep(cards);
+  for (const cards of group.bombs) keep(cards);
   if (jokers.length === 4) keep(jokers, "Four-joker bomb");
-  return out;
+  return group.out;
 }

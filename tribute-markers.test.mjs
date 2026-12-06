@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "./dist/engine.js";
-import { publicView } from "./server/rooms.js";
+import { publicView, RoomStore } from "./server/rooms.js";
+import { localDB } from "./server/local-db.mjs";
+import { turnKey, timeoutMove } from "./dist/turn-clock.js";
 import { restorePractice } from "./dist/practice-session.js";
 import { cardHTML } from "./dist/card-view.js";
 import { translate } from "./dist/i18n.js";
@@ -94,7 +96,6 @@ test("online players see tribute seats from their own point of view", () => {
       state: JSON.stringify({
         host: 0,
         stage: "playing",
-        doubleUp: 3,
         members: [0, 1, 2, 3].map((i) => ({ name: `P${i}`, ready: true })),
         game: g,
       }),
@@ -156,4 +157,55 @@ test("tribute marker words have Chinese translations", () => {
     "Small Joker",
   ])
     assert.notEqual(translate(word), word, word);
+});
+
+// A double tribute paid to people who never pick a card to hand back.
+function stalledTribute() {
+  for (let seed = 1; seed < 80; seed++) {
+    const g = afterFinish([1, 3, 0, 2], 2, seed, { manualTribute: true });
+    if (g.phase === "tribute" && g.returns.length === 2) return g;
+  }
+  assert.fail("no seed produced a double tribute");
+}
+const handedBack = (g) => g.tributes.filter((t) => t.kind === "return");
+
+test("an expired timer hands back tribute for people who have not chosen", async () => {
+  const g = stalledTribute();
+  const now = Date.now();
+  const db = localDB(),
+    store = new RoomStore(db);
+  await store.insert(
+    "ABCDEFGH",
+    {
+      host: 0,
+      stage: "playing",
+      autoPlayMinutes: 0,
+      members: [0, 1, 2, 3].map((i) => ({ name: `P${i}`, ready: true })),
+      turnClock: {
+        seconds: 15,
+        mode: "auto",
+        paused: false,
+        key: turnKey(g),
+        deadline: now - 1,
+      },
+      game: g,
+      requests: [],
+    },
+    now + 60000,
+    [now, now, now, now],
+  );
+  const row = await store.autoPlay(await store.get("ABCDEFGH"), now);
+  const after = JSON.parse(row.state).game;
+  assert.equal(after.phase, "playing");
+  assert.deepEqual(after.returns, []);
+  assert.equal(handedBack(after).length, 2);
+  for (const t of handedBack(after)) assert(t.card.r <= 10);
+});
+
+test("the practice timer hands back your tribute when it runs out", () => {
+  const g = stalledTribute();
+  assert.match(turnKey(g), /tribute/);
+  timeoutMove(g);
+  assert.equal(g.phase, "playing");
+  assert.equal(handedBack(g).length, 2);
 });

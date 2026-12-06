@@ -1,5 +1,11 @@
 import { browserStorage } from "./practice-session.js";
 const KEY = "guandan-seat-v2";
+// Milliseconds between table checks. A hidden tab checks rarely but often
+// enough to stay "online" for the others (the server's window is 25 s).
+const POLL_EVERY = 1800,
+  POLL_AI_TURN = 900,
+  POLL_HIDDEN = 10000,
+  POLL_LONGEST = 15000;
 const randomHex = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -20,6 +26,7 @@ export class OnlineRoom {
       fetcher = (...args) => globalThis.fetch(...args),
       setTimer = (...args) => globalThis.setTimeout(...args),
       clearTimer = (...args) => globalThis.clearTimeout(...args),
+      isHidden = () => globalThis.document?.hidden === true,
     } = {},
   ) {
     Object.assign(this, {
@@ -29,6 +36,7 @@ export class OnlineRoom {
       fetcher,
       setTimer,
       clearTimer,
+      isHidden,
     });
     this.credentials = null;
     this.latest = null;
@@ -117,11 +125,11 @@ export class OnlineRoom {
       throw error;
     }
   }
-  create(name, doubleUp) {
+  create(name) {
     const credentials = { code: roomCode(), token: randomHex() };
     return this.enter(
       credentials,
-      { action: "create", code: credentials.code, name, doubleUp },
+      { action: "create", code: credentials.code, name },
       true,
     );
   }
@@ -156,11 +164,36 @@ export class OnlineRoom {
     this.accept(await this.request());
     this.poll();
   }
-  async action(action, payload = {}) {
+  requireCanAct() {
     if (this.watching) throw Error("Spectators can only watch.");
     if (this.pending)
       throw Error("Your previous action is still being confirmed.");
     if (!this.latest || this.stopped) throw Error("Reconnect before playing.");
+  }
+  // A request that got no answer is sent once more with the same requestId;
+  // the server recognises it, so the action is never applied twice.
+  async sendOnceMore(body) {
+    try {
+      return await this.request(body);
+    } catch (error) {
+      if (error.status) throw error;
+      return this.request(body);
+    }
+  }
+  // After a refused action: a conflict refreshes the table, and a lost
+  // connection or a closed room is reported.
+  async recoverFrom(error) {
+    if (error.status === 409) {
+      try {
+        this.accept(await this.request());
+      } catch (refreshError) {
+        this.failed(refreshError);
+      }
+    } else if (!error.status || [401, 404, 410].includes(error.status))
+      this.failed(error);
+  }
+  async action(action, payload = {}) {
+    this.requireCanAct();
     const body = {
       ...payload,
       action,
@@ -169,28 +202,12 @@ export class OnlineRoom {
     };
     this.pending = body;
     try {
-      let data;
-      try {
-        data = await this.request(body);
-      } catch (error) {
-        if (error.status) throw error;
-        data = await this.request(body);
-      }
-      if (action === "leave") {
-        this.forget();
-        return data;
-      }
-      this.accept(data);
+      const data = await this.sendOnceMore(body);
+      if (action === "leave") this.forget();
+      else this.accept(data);
       return data;
     } catch (error) {
-      if (error.status === 409) {
-        try {
-          this.accept(await this.request());
-        } catch (refreshError) {
-          this.failed(refreshError);
-        }
-      } else if (!error.status || [401, 404, 410].includes(error.status))
-        this.failed(error);
+      await this.recoverFrom(error);
       throw error;
     } finally {
       this.pending = null;
@@ -202,20 +219,23 @@ export class OnlineRoom {
     if ([401, 404, 410].includes(error.status)) this.stop();
     this.onConnection(false, error.message);
   }
+  // An AI seat is about to move, so its play should appear promptly.
+  aiAboutToMove() {
+    const g = this.latest?.game,
+      r = this.latest?.room;
+    if (!g || !r) return false;
+    if (g.phase === "tribute") return true;
+    return g.phase === "playing" && !!r.members[(r.seat + g.turn) % 4]?.ai;
+  }
+  pollDelay() {
+    let base = this.aiAboutToMove() ? POLL_AI_TURN : POLL_EVERY;
+    if (this.isHidden()) base = POLL_HIDDEN;
+    return Math.min(base * 2 ** Math.min(this.failures, 4), POLL_LONGEST);
+  }
   poll() {
     this.clearTimer(this.timer);
     if (this.stopped) return;
-    // Poll faster while an AI seat is about to move so its plays appear promptly.
-    const g = this.latest?.game,
-      r = this.latest?.room,
-      aiTurn =
-        g &&
-        r &&
-        ((g.phase === "playing" && r.members[(r.seat + g.turn) % 4]?.ai) ||
-          g.phase === "tribute");
-    const base = aiTurn ? 900 : 1800;
-    const delay = Math.min(base * 2 ** Math.min(this.failures, 4), 15000);
-    this.timer = this.setTimer(() => this.reconnect(), delay);
+    this.timer = this.setTimer(() => this.reconnect(), this.pollDelay());
   }
   async reconnect() {
     this.clearTimer(this.timer);

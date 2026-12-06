@@ -18,6 +18,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile  # exact dependency versions from the lockfile
+      - run: pnpm format:check               # every file is formatted by Prettier
+      - run: pnpm lint                       # no function is more complex than 10
       - run: pnpm test                       # rules, AI, online rooms, AI seats, translations, UI models
       - run: pnpm build                      # bundle the Cloudflare Worker (website + room API)
       - run: pnpm build:demo                 # single-file offline practice game

@@ -54,7 +54,7 @@
     <header>
       <a class="brand" href="./"
         ><span class="brand-mark">掼</span
-        ><span>GUANDAN<small>THE PARTNERSHIP TABLE</small></span></a
+        ><span>Guandan<small>The Partnership Table</small></span></a
       >
       <nav>
         <button
@@ -64,7 +64,7 @@
           aria-label="Switch to Chinese"
         >
           中文</button
-        ><span class="practice" id="mode-label">AI PRACTICE</span
+        ><span class="practice" id="mode-label">AI Practice</span
         ><button id="rules-btn" class="quiet">How to Play</button
         ><button id="scoreboard-btn" class="quiet">Scoreboard</button
         ><button id="settings-btn" class="quiet">Settings</button
@@ -118,8 +118,7 @@
             ><strong id="our-level">2</strong>
           </div>
           <div class="round-label">
-            <span id="round">HAND 01</span
-            ><b id="level-label">Playing Level 2</b
+            <span id="round">Hand 1</span><b id="level-label">Playing Level 2</b
             ><small id="wild-label">2♥ is wild</small>
           </div>
           <div class="team-score opponents">
@@ -235,7 +234,7 @@
           <div id="player-2" class="player north">
             <div class="avatar" translate="no">J</div>
             <div>
-              <b>Jade <span class="partner-tag">PARTNER</span></b
+              <b>Jade <span class="partner-tag">Partner</span></b
               ><small>27 cards</small>
             </div>
           </div>
@@ -269,7 +268,7 @@
             <div class="avatar" translate="no">Y</div>
             <div><b>You</b><small>Your seat</small></div>
           </div>
-          <span class="table-corner">COUNTERCLOCKWISE ↺</span>
+          <span class="table-corner">Counterclockwise ↺</span>
         </section>
         <section class="hand-panel">
           <div class="hand-heading">
@@ -377,7 +376,15 @@
         >
       </footer>
     </main>
-    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <div id="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-text"></span
+      ><button
+        type="button"
+        id="toast-close"
+        aria-label="Dismiss message"
+        hidden
+      ></button>
+    </div>
     <dialog id="modal" aria-labelledby="modal-title">
       <div class="modal-header">
         <h2 id="modal-title"></h2>

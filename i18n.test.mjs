@@ -61,25 +61,22 @@ test("dynamic messages preserve player names, room codes and card declarations",
     "三带二 · 8 + 大王 对子",
   );
 });
-test("all rules text has a Chinese translation for both promotion variants", () => {
-  for (const doubleUp of [3, 4]) {
-    let html;
-    showRules({
-      game: { doubleUp },
-      speed: 950,
-      setSpeed() {},
-      showModal: (_, body) => (html = body),
-      $: () => ({}),
-    });
-    for (const fragment of html
-      .split(/<[^>]*>/)
-      .map((s) => s.replaceAll("&gt;", ">").trim())
-      .filter((s) => /[a-z]{2}/i.test(s))) {
-      assert.notEqual(
-        translate(fragment),
-        fragment,
-        `Missing rules translation: ${fragment}`,
-      );
-    }
+test("all rules text has a Chinese translation", () => {
+  let html;
+  showRules({
+    speed: 950,
+    setSpeed() {},
+    showModal: (_, body) => (html = body),
+    $: () => ({}),
+  });
+  for (const fragment of html
+    .split(/<[^>]*>/)
+    .map((s) => s.replaceAll("&gt;", ">").trim())
+    .filter((s) => /[a-z]{2}/i.test(s))) {
+    assert.notEqual(
+      translate(fragment),
+      fragment,
+      `Missing rules translation: ${fragment}`,
+    );
   }
 });

@@ -107,7 +107,10 @@ export const LESSONS = [
       const usesWild = picked.some((x) => wild(x, level));
       return usesWild &&
         exactMoves(picked, level).some((m) => m.type === "Straight")
-        ? { ok: true, message: "The wild 7♥ fills the gap, making a straight." }
+        ? {
+            ok: true,
+            message: "The wild 7♥ fills the gap, making a straight.",
+          }
         : { ok: false, message: "Choose 8, 9, 10 and J, plus the wild 7♥." };
     },
   },
@@ -173,8 +176,7 @@ export const LESSONS = [
       return choice === this.answer
         ? {
             ok: true,
-            message:
-              "Right: a 1st–2nd finish climbs 3 levels (4 in the original variant, which you can pick under New Game).",
+            message: "Right: a 1st–2nd finish climbs 3 levels.",
           }
         : {
             ok: false,
@@ -210,31 +212,46 @@ export function createTutorial({
     choice = "",
     solved = false;
   const body = () => document.getElementById("modal-body");
+  const awaitingAnswer = (lesson) => !!lesson.check && !solved;
+
+  function tableHTML(lesson) {
+    const table = lesson.table?.();
+    if (!table) return "";
+    return `<div class="tutorial-table"><span>On the Table</span><strong>${lessonLabel(table)}</strong><div class="tutorial-cards">${table.cards.map((x) => cardHTML(x, lesson.level)).join("")}</div></div>`;
+  }
+  function handCardHTML(x, lesson) {
+    const classes = `tutorial-card${picked.has(x.id) ? " picked" : ""}${x.id === lesson.received ? " received" : ""}`;
+    return `<button type="button" class="${classes}" data-tutorial-card="${x.id}" aria-pressed="${picked.has(x.id)}">${cardHTML(x, lesson.level)}</button>`;
+  }
+  function handHTML(lesson) {
+    if (!lesson.hand) return "";
+    return `<div class="tutorial-cards tutorial-hand">${lesson.hand.map((x) => handCardHTML(x, lesson)).join("")}</div>`;
+  }
+  function choicesHTML(lesson) {
+    if (!lesson.choices) return "";
+    return `<div class="tutorial-choices">${lesson.choices.map((x) => `<button type="button" data-tutorial-choice="${x}" aria-pressed="${choice === x}">${x}</button>`).join("")}</div>`;
+  }
+  // Check while a lesson waits for an answer; then Next, or Finish at the end.
+  function forwardButtonHTML(lesson) {
+    if (index === LESSONS.length - 1)
+      return `<button type="button" class="gold-btn" data-tutorial="finish">${finishLabel()}</button>`;
+    if (awaitingAnswer(lesson)) return "";
+    return '<button type="button" class="gold-btn" data-tutorial="next">Next</button>';
+  }
+  function navHTML(lesson) {
+    const check = awaitingAnswer(lesson)
+      ? '<button type="button" class="gold-btn" data-tutorial="check">Check</button>'
+      : "";
+    return `<div class="tutorial-nav"><button type="button" data-tutorial="back" ${index ? "" : "disabled"}>Back</button><button type="button" data-tutorial="skip">Skip Tutorial</button>${check}${forwardButtonHTML(lesson)}</div>`;
+  }
   function render(message = "", ok = false) {
-    const lesson = LESSONS[index],
-      last = index === LESSONS.length - 1,
-      interactive = !!lesson.check,
-      table = lesson.table?.();
+    const lesson = LESSONS[index];
+    const task = lesson.task
+      ? `<p class="tutorial-task">${lesson.task}</p>`
+      : "";
     showModal(
       `Tutorial · ${index + 1} of ${LESSONS.length}`,
-      `<div class="tutorial" data-lesson="${index}"><h3>${lesson.title}</h3>${lesson.text.map((t) => `<p>${t}</p>`).join("")}${
-        table
-          ? `<div class="tutorial-table"><span>On the Table</span><strong>${lessonLabel(table)}</strong><div class="tutorial-cards">${table.cards.map((x) => cardHTML(x, lesson.level)).join("")}</div></div>`
-          : ""
-      }${lesson.task ? `<p class="tutorial-task">${lesson.task}</p>` : ""}${
-        lesson.hand
-          ? `<div class="tutorial-cards tutorial-hand">${lesson.hand
-              .map(
-                (x) =>
-                  `<button type="button" class="tutorial-card${picked.has(x.id) ? " picked" : ""}${x.id === lesson.received ? " received" : ""}" data-tutorial-card="${x.id}" aria-pressed="${picked.has(x.id)}">${cardHTML(x, lesson.level)}</button>`,
-              )
-              .join("")}</div>`
-          : ""
-      }${
-        lesson.choices
-          ? `<div class="tutorial-choices">${lesson.choices.map((x) => `<button type="button" data-tutorial-choice="${x}" aria-pressed="${choice === x}">${x}</button>`).join("")}</div>`
-          : ""
-      }<p class="tutorial-feedback${ok ? " ok" : ""}" role="status">${message}</p><div class="tutorial-nav"><button type="button" data-tutorial="back" ${index ? "" : "disabled"}>Back</button><button type="button" data-tutorial="skip">Skip Tutorial</button>${interactive && !solved ? '<button type="button" class="gold-btn" data-tutorial="check">Check</button>' : ""}${last ? `<button type="button" class="gold-btn" data-tutorial="finish">${finishLabel()}</button>` : interactive && !solved ? "" : '<button type="button" class="gold-btn" data-tutorial="next">Next</button>'}</div></div>`,
+      `<div class="tutorial" data-lesson="${index}"><h3>${lesson.title}</h3>${lesson.text.map((t) => `<p>${t}</p>`).join("")}${tableHTML(lesson)}${task}${handHTML(lesson)}${choicesHTML(lesson)}<p class="tutorial-feedback${ok ? " ok" : ""}" role="status">${message}</p>${navHTML(lesson)}</div>`,
     );
   }
   function go(next) {
@@ -244,51 +261,74 @@ export function createTutorial({
     solved = false;
     render();
   }
-  function onClick(e) {
-    if (!e.target.closest(".tutorial")) return;
-    const lesson = LESSONS[index],
-      cardButton = e.target.closest("[data-tutorial-card]"),
-      choiceButton = e.target.closest("[data-tutorial-choice]"),
-      action = e.target.closest("[data-tutorial]")?.dataset.tutorial;
-    const focusKey = cardButton
-      ? `[data-tutorial-card="${cardButton.dataset.tutorialCard}"]`
-      : choiceButton
-        ? `[data-tutorial-choice="${choiceButton.dataset.tutorialChoice}"]`
-        : action
-          ? `[data-tutorial="${action}"]`
-          : null;
-    if (cardButton && !solved) {
-      const id = cardButton.dataset.tutorialCard;
-      picked.has(id) ? picked.delete(id) : picked.add(id);
-      render();
-    } else if (choiceButton && !solved) {
-      choice = choiceButton.dataset.tutorialChoice;
-      render();
-    } else if (action === "check") {
-      const result = lesson.check(
-        lesson.hand?.filter((x) => picked.has(x.id)) || [],
-        lesson.level,
-        choice,
-      );
-      solved = result.ok;
-      render(result.message, result.ok);
-    } else if (action === "next") go(index + 1);
-    else if (action === "back") go(index - 1);
-    else if (action === "skip" || action === "finish") {
-      try {
-        localStorage.setItem("guandan-tutorial", "done");
-      } catch {}
-      document.removeEventListener("click", onClick);
-      closeModal();
-      if (action === "finish") onFinish?.();
-      return;
-    }
-    // Keep keyboard focus where it was (or on the way forward).
+
+  function togglePick(id) {
+    if (picked.has(id)) picked.delete(id);
+    else picked.add(id);
+    render();
+  }
+  function choose(value) {
+    choice = value;
+    render();
+  }
+  function checkAnswer() {
+    const lesson = LESSONS[index];
+    const result = lesson.check(
+      lesson.hand?.filter((x) => picked.has(x.id)) || [],
+      lesson.level,
+      choice,
+    );
+    solved = result.ok;
+    render(result.message, result.ok);
+  }
+  function close(action) {
+    try {
+      localStorage.setItem("guandan-tutorial", "done");
+    } catch {}
+    document.removeEventListener("click", onClick);
+    closeModal();
+    if (action === "finish") onFinish?.();
+  }
+  const NAVIGATION = new Map([
+    ["check", checkAnswer],
+    ["next", () => go(index + 1)],
+    ["back", () => go(index - 1)],
+    ["skip", () => close("skip")],
+    ["finish", () => close("finish")],
+  ]);
+  const CLOSING = new Set(["skip", "finish"]);
+
+  // Where focus belongs after the dialog redraws: on the control just used.
+  function focusSelector(cardButton, choiceButton, action) {
+    if (cardButton)
+      return `[data-tutorial-card="${cardButton.dataset.tutorialCard}"]`;
+    if (choiceButton)
+      return `[data-tutorial-choice="${choiceButton.dataset.tutorialChoice}"]`;
+    return action ? `[data-tutorial="${action}"]` : null;
+  }
+  // Keep keyboard focus where it was (or on the way forward).
+  function restoreFocus(selector) {
     const root = body();
     (
-      (focusKey && root?.querySelector(focusKey)) ||
+      (selector && root?.querySelector(selector)) ||
       root?.querySelector('[data-tutorial="next"], [data-tutorial="finish"]')
     )?.focus({ preventScroll: true });
+  }
+  function respond(cardButton, choiceButton, action) {
+    if (cardButton && !solved) togglePick(cardButton.dataset.tutorialCard);
+    else if (choiceButton && !solved)
+      choose(choiceButton.dataset.tutorialChoice);
+    else NAVIGATION.get(action)?.();
+  }
+  function onClick(e) {
+    if (!e.target.closest(".tutorial")) return;
+    const cardButton = e.target.closest("[data-tutorial-card]"),
+      choiceButton = e.target.closest("[data-tutorial-choice]"),
+      action = e.target.closest("[data-tutorial]")?.dataset.tutorial;
+    respond(cardButton, choiceButton, action);
+    // Closing the tutorial hands focus back to the page.
+    if (!CLOSING.has(action))
+      restoreFocus(focusSelector(cardButton, choiceButton, action));
   }
   return {
     open() {

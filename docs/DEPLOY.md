@@ -51,6 +51,8 @@ pnpm dlx wrangler deploy
 
 Wrangler builds the game using pnpm build and prints the deployed URL. It will look like https://guandan-game.YOUR-SUBDOMAIN.workers.dev . Open the actual URL printed by Wrangler. Create a room and share the invite with three friends.
 
+wrangler.example.toml also turns on a limit of 5 new rooms a minute from one connection, so nobody can fill your database with empty rooms. Cloudflare counts these approximately and separately in each of its locations, which is enough to stop a script. To change the limit, edit `limit` under `[ratelimits.simple]` (`period` must be 10 or 60 seconds). To turn it off, delete the `[[ratelimits]]` block. The local server (`pnpm start`) has no limit.
+
 Do not reuse another person's database ID or account credentials. wrangler.toml is git-ignored so your database ID stays out of the repo.
 
 ## 5. Add a Custom Domain Later (Optional)
@@ -69,5 +71,6 @@ The code is supplied; hosting and domain registration are separate services. Che
 - D1 migrations: https://developers.cloudflare.com/d1/reference/migrations/
 - Host-provided address: https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
 - Custom domains: https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
+- Rate limiting: https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
 
 The supplied Wrangler configuration has been prepared for this code but has not been deployed into your personal Cloudflare account.

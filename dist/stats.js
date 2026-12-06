@@ -5,25 +5,20 @@
 
 const DEFAULT = { matches: 0, wins: 0, streak: 0, bestStreak: 0 };
 
+const isCount = (n) => Number.isInteger(n) && n >= 0;
+// Each number must fit inside the ones it counts: wins within matches, and
+// both streaks within wins, the best streak at least the current one.
+const consistentStats = (s) =>
+  [s.matches, s.wins, s.streak, s.bestStreak].every(isCount) &&
+  s.wins <= s.matches &&
+  s.streak <= s.wins &&
+  s.bestStreak >= s.streak &&
+  s.bestStreak <= s.wins;
+
 export function parseStats(raw) {
   try {
     const s = JSON.parse(raw);
-    if (
-      s &&
-      typeof s === "object" &&
-      Number.isInteger(s.matches) &&
-      s.matches >= 0 &&
-      Number.isInteger(s.wins) &&
-      s.wins >= 0 &&
-      s.wins <= s.matches &&
-      Number.isInteger(s.streak) &&
-      s.streak >= 0 &&
-      s.streak <= s.wins &&
-      Number.isInteger(s.bestStreak) &&
-      s.bestStreak >= s.streak &&
-      s.bestStreak <= s.wins
-    )
-      return s;
+    if (s && typeof s === "object" && consistentStats(s)) return s;
   } catch {}
   return { ...DEFAULT };
 }

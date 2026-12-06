@@ -13,7 +13,9 @@ import { translate } from "./dist/i18n.js";
 
 // Cards are written as rank + suit + deck copy, e.g. "7♠a".
 const card = (text) => {
-  const [, r, s, copy] = text.match(/^(10|[2-9JQKA]|SJ|BJ)([♠♥♣♦★])([ab])$/);
+  const [, r, s, copy] = text.match(
+    /^(10|[2-9JQKA]|SJ|BJ)([♠♥♣♦★])([ab])$/,
+  );
   const rank = { J: 11, Q: 12, K: 13, A: 14, SJ: 15, BJ: 16 }[r] ?? Number(r);
   return { id: `${r}${s}${copy}`, r: rank, s };
 };

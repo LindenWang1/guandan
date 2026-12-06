@@ -32,6 +32,7 @@ const allowed = {
   back: ["classic", "lattice", "stars"],
   sound: ["off", "on"],
   takeBack: ["off", "on"],
+  shortcuts: ["on", "off"],
 };
 export function preferences(storage = browserStorage()) {
   const value = {
@@ -40,6 +41,7 @@ export function preferences(storage = browserStorage()) {
     back: "classic",
     sound: "off",
     takeBack: "off",
+    shortcuts: "on",
     volume: 50,
   };
   try {
@@ -69,14 +71,33 @@ export function preferences(storage = browserStorage()) {
   };
 }
 
+const justWon = (previous, next) => next.ended && !previous.ended && next.won;
+const turnArrived = (previous, next) =>
+  next.myTurn && (!previous.myTurn || next.plays !== previous.plays);
+
+// The cue for what changed between two moments at the same table, if any.
 export function soundEvent(previous, next) {
   if (!previous || previous.context !== next.context) return null;
-  if (next.ended && !previous.ended && next.won) return "win";
-  if (next.myTurn && (!previous.myTurn || next.plays !== previous.plays))
-    return "turn";
-  if (next.plays > previous.plays && next.bomb) return "bomb";
-  if (next.plays > previous.plays) return "card";
-  return null;
+  if (justWon(previous, next)) return "win";
+  if (turnArrived(previous, next)) return "turn";
+  if (next.plays <= previous.plays) return null;
+  return next.bomb ? "bomb" : "card";
+}
+
+const tableContext = (g, room) =>
+  `${room?.code || g.practiceId || "practice"}:${g.round}`;
+const lastPlayWasBomb = (g) => !!g.playedCards?.at(-1)?.move.bomb;
+// What the sound cues compare from one render to the next.
+function tableMoment(g, room) {
+  const seated = !room?.spectator;
+  return {
+    context: tableContext(g, room),
+    plays: g.playedCards?.length || 0,
+    ended: ["round-over", "game-over"].includes(g.phase),
+    won: seated && g.result?.winner === 0,
+    bomb: lastPlayWasBomb(g),
+    myTurn: seated && g.phase === "playing" && g.turn === 0,
+  };
 }
 
 export function createPreferences({
@@ -152,10 +173,13 @@ export function createPreferences({
     get takeBack() {
       return prefs.value.takeBack === "on";
     },
+    get shortcuts() {
+      return prefs.value.shortcuts === "on";
+    },
     open() {
       showModal(
         "Table Settings",
-        `<div class="settings-grid"><section><h3>Practice</h3>${select("difficulty", "AI Difficulty", ["Beginner", "Medium", "Hard", "Expert"])}<p class="muted">Beginner often plays a random legal move. Medium balances cards and teamwork. Hard also protects useful combinations. Expert plans its whole hand, tracks every card played, and saves bombs.</p><p class="muted">Applies to all three practice bots on their next turn.</p><label for="pref-pace">AI Pace</label>${paceSelect("pref-pace", getPace())}<p class="muted">How long each AI player waits before moving. A new trick starts after a slightly longer pause.</p>${select("takeBack", "Take Back Moves", ["Off", "On"])}<p class="muted">AI Practice only. Adds a Take Back button that returns the table to just before your last play or pass in this hand.</p></section><section><h3>Sound & Appearance</h3>${select("sound", "Sound Effects", ["Off", "On"])}<label for="sound-volume">Volume <output id="volume-label" for="sound-volume" translate="no">${prefs.value.volume}%</output></label><input id="sound-volume" type="range" min="0" max="100" step="5" value="${prefs.value.volume}"><button id="test-sound" type="button">Test Sound</button><p id="audio-status" class="muted" role="status">Short cues only. No background music.</p>${select("theme", "Table Theme", ["Jade", "Midnight", "Plum"])}${select("back", "Card Backs", ["Classic", "Lattice", "Stars"])}<div class="back-preview" aria-hidden="true"><i class="card-back"></i><i class="card-back"></i><i class="card-back"></i></div></section></div><p class="muted">Saved on this device. Your friends can choose their own look and sound.</p>`,
+        `<div class="settings-grid"><section><h3>Practice</h3>${select("difficulty", "AI Difficulty", ["Beginner", "Medium", "Hard", "Expert"])}<p class="muted">Beginner often plays a random legal move. Medium balances cards and teamwork. Hard also protects useful combinations. Expert plans its whole hand, tracks every card played, and saves bombs.</p><p class="muted">Applies to all three practice bots on their next turn.</p><label for="pref-pace">AI Pace</label>${paceSelect("pref-pace", getPace())}<p class="muted">How long each AI player waits before moving. A new trick starts after a slightly longer pause.</p>${select("takeBack", "Take Back Moves", ["Off", "On"])}<p class="muted">AI Practice only. Adds a Take Back button that returns the table to just before your last play or pass in this hand.</p></section><section><h3>Sound & Appearance</h3>${select("sound", "Sound Effects", ["Off", "On"])}<label for="sound-volume">Volume <output id="volume-label" for="sound-volume" translate="no">${prefs.value.volume}%</output></label><input id="sound-volume" type="range" min="0" max="100" step="5" value="${prefs.value.volume}"><button id="test-sound" type="button">Test Sound</button><p id="audio-status" class="muted" role="status">Short cues only. No background music.</p>${select("theme", "Table Theme", ["Jade", "Midnight", "Plum"])}${select("back", "Card Backs", ["Classic", "Lattice", "Stars"])}<div class="back-preview" aria-hidden="true"><i class="card-back"></i><i class="card-back"></i><i class="card-back"></i></div></section><section><h3>Keyboard</h3>${select("shortcuts", "Letter Shortcuts", ["On", "Off"])}<p class="muted">H asks for a hint and P passes. Turn these off if you use speech input or tend to press keys by accident. Enter and Esc keep working.</p></section></div><p class="muted">Saved on this device. Your friends can choose their own look and sound.</p>`,
       );
       document.getElementById("pref-pace").onchange = (e) =>
         setPace(Number(e.target.value));
@@ -193,16 +217,7 @@ export function createPreferences({
       );
     },
     observe() {
-      const g = getGame(),
-        room = getRoom();
-      const next = {
-        context: `${room?.code || g.practiceId || "practice"}:${g.round}`,
-        plays: g.playedCards?.length || 0,
-        ended: ["round-over", "game-over"].includes(g.phase),
-        won: !room?.spectator && g.result?.winner === 0,
-        bomb: !!g.playedCards?.at(-1)?.move.bomb,
-        myTurn: !room?.spectator && g.phase === "playing" && g.turn === 0,
-      };
+      const next = tableMoment(getGame(), getRoom());
       const event = soundEvent(previous, next);
       previous = next;
       if (event && !isPaused()) play(event);

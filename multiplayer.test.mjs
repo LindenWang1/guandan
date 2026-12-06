@@ -39,7 +39,6 @@ async function lobby() {
     action: "create",
     code: "ABCDEFGH",
     name: "Host",
-    doubleUp: 3,
   });
   assert.equal(r.status, 201);
   for (let i = 1; i < 4; i++)
@@ -369,4 +368,86 @@ test("changing partners clears readiness and control-only names are rejected", a
   assert.equal(after.members[0].ready, false);
   assert.equal(after.members[2].ready, false);
   db.sqlite.close();
+});
+
+test("rule errors explain themselves; internal failures stay private", async (t) => {
+  const { db, call } = await lobby();
+  const view = await start(call);
+  const waiting = [0, 1, 2, 3].find((p) => p !== view.game.turn);
+  const before = (await call(waiting)).data;
+  const notYourTurn = await call(waiting, {
+    action: "pass",
+    version: before.room.version,
+  });
+  assert.equal(notYourTurn.status, 400);
+  assert.equal(notYourTurn.data.error, "It is not your turn.");
+
+  const row = db.sqlite
+    .prepare("SELECT state, version FROM rooms WHERE code = ?")
+    .get("ABCDEFGH");
+  const state = JSON.parse(row.state);
+  state.game.hands = null;
+  db.sqlite
+    .prepare("UPDATE rooms SET state = ? WHERE code = ?")
+    .run(JSON.stringify(state), "ABCDEFGH");
+  const logged = t.mock.method(console, "error", () => {});
+  const broken = await call(view.game.turn, {
+    action: "play",
+    cardIds: ["0-2-♠"],
+    version: row.version,
+  });
+  assert.equal(broken.status, 503);
+  assert.doesNotMatch(broken.data.error, /undefined|null|reading/i);
+  assert(logged.mock.callCount() >= 1, "internal failures are logged");
+});
+
+test("people cannot name themselves like an AI seat", async () => {
+  const db = localDB(),
+    call = client(db);
+  for (const name of [
+    "River (AI)",
+    "jade (ai)",
+    "Pine（AI）",
+    "Lotus ( AI )",
+  ]) {
+    const r = await call(0, { action: "create", code: "ABCDEFGH", name });
+    assert.equal(r.status, 400, name);
+    assert.match(r.data.error, /saved for AI players/);
+  }
+  const ok = await call(0, {
+    action: "create",
+    code: "ABCDEFGH",
+    name: "AI Fan (Kai)",
+  });
+  assert.equal(ok.status, 201);
+});
+
+test("room creation respects the optional rate limit", async () => {
+  const db = localDB(),
+    keys = [];
+  let allow = true;
+  const ROOM_CREATE_LIMIT = {
+    limit: async ({ key }) => (keys.push(key), { success: allow }),
+  };
+  const create = (code) =>
+    handleRooms(
+      new Request("https://game.example/api/rooms", {
+        method: "POST",
+        headers: {
+          "X-Seat-Token": tokens[0],
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": "203.0.113.7",
+        },
+        body: JSON.stringify({ action: "create", code, name: "Host" }),
+      }),
+      { DB: db, ROOM_CREATE_LIMIT },
+    );
+  assert.equal((await create("ABCDEFGH")).status, 201);
+  allow = false;
+  const limited = await create("HGFEDCBA");
+  assert.equal(limited.status, 429);
+  assert.match((await limited.json()).error, /Too many new rooms/);
+  assert.deepEqual(keys, ["203.0.113.7", "203.0.113.7"]);
+  const host = client(db);
+  assert.equal((await host(0)).status, 200, "existing rooms keep working");
 });

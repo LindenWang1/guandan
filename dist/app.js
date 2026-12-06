@@ -11,6 +11,7 @@ import {
   wild,
   moves,
   label,
+  declarationLabel,
   chooseAI,
   returnableCards,
 } from "./engine.js";
@@ -31,7 +32,8 @@ import { nextMatchScorebook } from "./scorebook.js";
 import { createScoreboard } from "./scoreboard-ui.js";
 import { timeoutMove } from "./turn-clock.js";
 import { createTurnClock } from "./turn-clock-ui.js";
-import { cardHTML, isRedCard } from "./card-view.js";
+import { cardHTML, isRedCard, withoutTabStops } from "./card-view.js";
+import { closeIcon, robotIcon } from "./icons.js";
 const $ = (id) => document.getElementById(id),
   escape = (s) =>
     String(s).replace(
@@ -99,18 +101,38 @@ const returnable = (id) =>
   returnableCards(game.hands[0], game.returns?.[0]?.received).some(
     (c) => c.id === id,
   );
+// The practice timer only acts for you, never for an AI seat.
+const yourClockedMove = () =>
+  (game.phase === "playing" && game.turn === 0) || owesTribute();
 const tributeReady = () => selected.size === 1 && returnable([...selected][0]);
 const canDeal = () =>
   !room?.spectator &&
   (!room ||
     room.seat === room.host ||
     (room.autoPlayMinutes && room.members[room.host]?.bot));
-function toast(message) {
-  $("toast").textContent = message;
+const TOAST_MS = 6000;
+function hideToast() {
+  clearTimeout(toastTimer);
+  $("toast").hidden = true;
+}
+// Errors stay until dismissed or replaced, so they can be read at any pace;
+// other messages fade on their own.
+function showToast(message, isError) {
+  $("toast-text").textContent = message;
+  $("toast").classList.toggle("is-error", isError);
+  $("toast-close").hidden = !isError;
   $("toast").hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($("toast").hidden = true), 6000);
+  if (!isError) toastTimer = setTimeout(hideToast, TOAST_MS);
 }
+const toast = (message) => showToast(message, false);
+const showError = (message) => showToast(message, true);
+// A move that goes through settles whatever error was showing.
+function clearError() {
+  if ($("toast").classList.contains("is-error")) hideToast();
+}
+$("toast-close").innerHTML = closeIcon;
+$("toast-close").onclick = hideToast;
 function status(message) {
   if ($("status").textContent !== message) $("status").textContent = message;
 }
@@ -140,56 +162,60 @@ const cardsHTML = (c, interactive = false) =>
 // this hand. Shown while the hand is played; hidden on the first hand.
 const tributeCardName = (c) =>
   c.r >= 15 ? rankName(c.r) : `${rankName(c.r)}${c.s}`;
+const tributeLabel = (text) => `<span class="tribute-label">${text}</span>`;
+const TRIBUTE_ROLES = [
+  { kind: "pay", side: "from", text: "Paid", dir: "out" },
+  { kind: "pay", side: "to", text: "Got", dir: "in" },
+  { kind: "return", side: "from", text: "Returned", dir: "out" },
+  { kind: "return", side: "to", text: "Got Back", dir: "in" },
+];
+function tributePart(t, p) {
+  const role = TRIBUTE_ROLES.find((r) => r.kind === t.kind && t[r.side] === p);
+  return role && { ...role, card: t.card };
+}
+// Payments come first, newest first; returns follow in the order made.
+function tributeParts(list, p) {
+  const partsOf = (kind) =>
+    list
+      .filter((t) => t.kind === kind)
+      .map((t) => tributePart(t, p))
+      .filter(Boolean);
+  return [...partsOf("pay").reverse(), ...partsOf("return")];
+}
+const tributeCardHTML = ({ text, card: c, dir }) =>
+  `${tributeLabel(text)}<span class="tribute-card${isRedCard(c) ? " red" : ""}" data-dir="${dir}"${c.r >= 15 ? "" : ' translate="no"'}>${tributeCardName(c)}</span>`;
 function tributeMarker(p) {
   const list = game.tributes || [];
   if (!list.length || !["tribute", "playing"].includes(game.phase)) return "";
   if (list.some((t) => t.kind === "resist"))
-    return list.some((t) => t.from === p)
-      ? '<span class="tribute-label">Resisted</span>'
-      : '<span class="tribute-label">No Tribute</span>';
-  const parts = [];
-  for (const t of list) {
-    if (t.kind === "pay" && t.from === p)
-      parts.unshift(["Paid", t.card, "out"]);
-    if (t.kind === "pay" && t.to === p) parts.unshift(["Got", t.card, "in"]);
-    if (t.kind === "return" && t.from === p)
-      parts.push(["Returned", t.card, "out"]);
-    if (t.kind === "return" && t.to === p)
-      parts.push(["Got Back", t.card, "in"]);
-  }
-  if (!parts.length) return '<span class="tribute-label">No Tribute</span>';
-  return parts
-    .map(
-      ([label, c, dir]) =>
-        `<span class="tribute-label">${label}</span><span class="tribute-card${isRedCard(c) ? " red" : ""}" data-dir="${dir}"${c.r >= 15 ? "" : ' translate="no"'}>${tributeCardName(c)}</span>`,
-    )
-    .join("");
+    return tributeLabel(
+      list.some((t) => t.from === p) ? "Resisted" : "No Tribute",
+    );
+  const parts = tributeParts(list, p);
+  if (!parts.length) return tributeLabel("No Tribute");
+  return parts.map(tributeCardHTML).join("");
 }
+const selectedCards = () => game.hands[0].filter((c) => selected.has(c.id));
 function legalSelection() {
   if (!selected.size) return [];
-  return moves(
-    game.hands[0].filter((c) => selected.has(c.id)),
-    game.level,
-    game.trick?.move,
-    true,
-  );
+  return moves(selectedCards(), game.level, game.trick?.move, true);
+}
+function connectionLabel(ok) {
+  if (mode !== "online") return "You + 3 AI Players";
+  if (!ok) return "Reconnecting… your seat is saved";
+  return `Room ${room?.code || net?.credentials?.code || ""} · Connected`;
 }
 function connection(ok, message) {
   connected = ok;
+  const stopped = !!net?.stopped;
   $("connection-banner").hidden = !net?.credentials || ok;
-  $("connection-banner").querySelector("span").textContent = net?.stopped
+  $("connection-banner").querySelector("span").textContent = stopped
     ? "Room unavailable. Choose another table."
     : "Connection interrupted. Your seat is reserved.";
-  $("retry-btn").disabled = !!net?.stopped;
-  $("connection").textContent =
-    mode === "online"
-      ? ok
-        ? `Room ${room?.code || net?.credentials?.code || ""} · Connected`
-        : "Reconnecting… your seat is saved"
-      : "You + 3 AI Players";
+  $("retry-btn").disabled = stopped;
+  $("connection").textContent = connectionLabel(ok);
   $("connection").classList.toggle("warning", !ok);
-  if (!ok && message) $("connection").title = message;
-  else $("connection").title = "";
+  $("connection").title = !ok && message ? message : "";
   renderActions();
 }
 function setOnline(data) {
@@ -214,7 +240,7 @@ function setOnline(data) {
       ),
     };
   } else {
-    game = new Game({ doubleUp: room.doubleUp });
+    game = new Game();
     game.names = [0, 1, 2, 3].map(
       (i) => room.members[(room.seat + i) % 4]?.name || "Open Seat",
     );
@@ -239,36 +265,44 @@ const AI_LEVEL_NAMES = {
 const aiLevelName = (level) => AI_LEVEL_NAMES[level] || "Medium";
 const cardCount = (n) => `${n} card${n === 1 ? "" : "s"}`;
 let botLevel = null;
+function lobbySeatStatus(m, host) {
+  if (m?.ai) return `AI · ${aiLevelName(m.level)}`;
+  if (!m) return host ? "Invite a friend or add an AI" : "Invite a friend";
+  if (m.ready) return "Ready to play";
+  return m.online ? "Getting ready" : "Away · seat reserved";
+}
+function lobbySeatButtons(m, i, host) {
+  if (m)
+    return m.ai && host
+      ? `<button class="quiet" data-remove-bot="${i}">Remove AI</button>`
+      : "";
+  const addAI = host
+    ? `<button class="quiet" data-add-bot="${i}">Add AI</button>`
+    : "";
+  return `<button class="quiet" data-seat="${i}">Take Seat</button>${addAI}`;
+}
+function lobbyAvatar(m) {
+  if (!m) return "+";
+  return m.ai ? robotIcon : escape(m.name.slice(0, 1).toUpperCase());
+}
+function lobbySeatHTML(i) {
+  const m = room.members[i],
+    host = room.seat === room.host,
+    mine = i === room.seat;
+  const name = m
+    ? `<span translate="no">${escape(m.name)}</span>`
+    : "Open Seat";
+  return `<div class="lobby-seat ${mine ? "mine" : ""} ${m?.ai ? "ai-seat" : ""}"><div class="avatar" translate="no">${lobbyAvatar(m)}</div><div><b>${name}${mine ? " · You" : ""}</b><small>${lobbySeatStatus(m, host)}</small></div><div class="seat-buttons">${lobbySeatButtons(m, i, host)}</div></div>`;
+}
 function renderLobby() {
   if (room.spectator) {
     $("lobby").innerHTML =
-      `<div class="lobby-heading"><span class="eyebrow">SPECTATOR</span><h1>Waiting for the Players</h1><p>You can watch the table without taking a seat.</p></div><div class="lobby-teams">${room.members.map((m, i) => `<div class="lobby-seat"><b translate="no">${m ? escape(m.name) : "—"}</b><span>${i % 2 ? "Team B" : "Team A"}</span><small>${m?.ready ? "Ready to play" : "Getting ready"}</small></div>`).join("")}</div>`;
+      `<div class="lobby-heading"><h1>Waiting for the Players</h1><p>You can watch the table without taking a seat.</p></div><div class="lobby-teams">${room.members.map((m, i) => `<div class="lobby-seat"><b translate="no">${m ? escape(m.name) : "—"}</b><span>${i % 2 ? "Team B" : "Team A"}</span><small>${m?.ready ? "Ready to play" : "Getting ready"}</small></div>`).join("")}</div>`;
     return;
   }
-  const seatHTML = (i) => {
-    const m = room.members[i];
-    const host = room.seat === room.host;
-    const status = m?.ai
-      ? `AI · ${aiLevelName(m.level)}`
-      : m
-        ? m.ready
-          ? "Ready to play"
-          : m.online
-            ? "Getting ready"
-            : "Away · seat reserved"
-        : host
-          ? "Invite a friend or add an AI"
-          : "Invite a friend";
-    const buttons = m
-      ? m.ai && host
-        ? `<button class="quiet" data-remove-bot="${i}">Remove AI</button>`
-        : ""
-      : `<button class="quiet" data-seat="${i}">Take Seat</button>${host ? `<button class="quiet" data-add-bot="${i}">Add AI</button>` : ""}`;
-    return `<div class="lobby-seat ${i === room.seat ? "mine" : ""} ${m?.ai ? "ai-seat" : ""}"><div class="avatar" translate="no">${m ? (m.ai ? "🤖" : escape(m.name.slice(0, 1).toUpperCase())) : "+"}</div><div><b>${m ? `<span translate="no">${escape(m.name)}</span>` : "Open Seat"}${i === room.seat ? " · You" : ""}</b><small>${status}</small></div><div class="seat-buttons">${buttons}</div></div>`;
-  };
   const allReady = room.members.every((m) => m?.ready);
   $("lobby").innerHTML =
-    `<div class="lobby-heading"><span class="eyebrow">FOUR FRIENDS. TWO TEAMS.</span><h1>Your table is waiting.</h1><p>Share the code. Take a seat opposite your partner.</p><p class="muted">Short on players? The host can fill any open seat with an AI.</p></div><div class="invite"><span>ROOM CODE</span><strong>${room.code}</strong><button data-action="copy">Copy Invite Link</button></div><div class="lobby-teams"><div><h2>Team A <small>Seats 1 & 3</small></h2>${seatHTML(0)}${seatHTML(2)}</div><div><h2>Team B <small>Seats 2 & 4</small></h2>${seatHTML(1)}${seatHTML(3)}</div></div>${
+    `<div class="lobby-heading"><h1>Your table is waiting.</h1><p>Share the code. Take a seat opposite your partner.</p><p class="muted">Short on players? The host can fill any open seat with an AI.</p></div><div class="invite"><span>Room Code</span><strong>${room.code}</strong><button data-action="copy">Copy Invite Link</button></div><div class="lobby-teams"><div><h2>Team A <small>Seats 1 & 3</small></h2>${lobbySeatHTML(0)}${lobbySeatHTML(2)}</div><div><h2>Team B <small>Seats 2 & 4</small></h2>${lobbySeatHTML(1)}${lobbySeatHTML(3)}</div></div>${
       room.seat === room.host
         ? `<div class="bot-level"><label for="bot-level">AI Level for New Seats</label><select id="bot-level">${Object.entries(
             AI_LEVEL_NAMES,
@@ -279,307 +313,372 @@ function renderLobby() {
             )
             .join("")}</select></div>`
         : ""
-    }<div class="lobby-bottom"><p>${room.members.filter(Boolean).length}/4 players · Double-up +${room.doubleUp}<br><small>Rooms expire after 24 hours without a game action.</small></p><div class="actions"><button data-action="leave">Leave Room</button><button data-action="ready" ${busy ? "disabled" : ""}>${room.members[room.seat].ready ? "Not Ready" : "I’m Ready"}</button>${room.seat === room.host ? `<button class="gold-btn" data-action="start" ${!allReady || busy ? "disabled" : ""}>Start Match</button>` : '<span class="waiting-host">The host starts when everyone is ready.</span>'}</div></div>`;
+    }<div class="lobby-bottom"><p>${room.members.filter(Boolean).length}/4 players<br><small>Rooms expire after 24 hours without a game action.</small></p><div class="actions"><button data-action="leave">Leave Room</button><button data-action="ready" ${busy ? "disabled" : ""}>${room.members[room.seat].ready ? "Not Ready" : "I’m Ready"}</button>${room.seat === room.host ? `<button class="gold-btn" data-action="start" ${!allReady || busy ? "disabled" : ""}>Start Match</button>` : '<span class="waiting-host">The host starts when everyone is ready.</span>'}</div></div>`;
   const levelPicker = $("bot-level");
   if (levelPicker) levelPicker.onchange = (e) => (botLevel = e.target.value);
 }
+const tableId = () => room?.code || game.practiceId || "practice";
+const teamTitle = (team) => {
+  if (room?.spectator) return team ? "Team B" : "Team A";
+  return team ? "Opponents" : "Your Team";
+};
 function render() {
   scoreboard.observe();
   document.body.dataset.teamPerspective =
     room && !room.spectator && room.seat % 2 ? "b" : "a";
   turnClock.tick();
-  selectionHistory.sync(
-    `${mode}:${room?.code || game.practiceId || "practice"}:${game.round}`,
-  );
+  selectionHistory.sync(`${mode}:${tableId()}:${game.round}`);
   preferences.observe();
   document.body.classList.toggle("spectating", !!room?.spectator);
   emotes.sync(room, game.practiceId);
-  $("mode-label").textContent = room?.spectator
-    ? "SPECTATOR"
-    : mode === "online"
-      ? "ONLINE 2V2"
-      : "AI PRACTICE";
-  $("practice-mode").classList.toggle("chosen", mode === "practice");
-  $("online-mode").classList.toggle("chosen", mode === "online");
-  $("practice-mode").setAttribute("aria-pressed", String(mode === "practice"));
-  $("online-mode").setAttribute("aria-pressed", String(mode === "online"));
-  $("room-btn").hidden = mode !== "online";
-  $("new-btn").textContent = room?.spectator
-    ? "Stop Watching"
-    : mode === "online"
-      ? "Leave Room"
-      : "New Game";
+  renderModeChrome();
   const lobby = mode === "online" && room?.stage === "lobby";
   $("lobby").hidden = !lobby;
   $("board").hidden = lobby;
-  if (lobby) {
-    renderLobby();
-    return;
+  if (lobby) renderLobby();
+  else renderBoard();
+}
+function renderModeChrome() {
+  const online = mode === "online",
+    watching = !!room?.spectator;
+  $("mode-label").textContent = watching
+    ? "Spectating"
+    : online
+      ? "Online 2v2"
+      : "AI Practice";
+  for (const [id, chosen] of [
+    ["practice-mode", mode === "practice"],
+    ["online-mode", online],
+  ]) {
+    $(id).classList.toggle("chosen", chosen);
+    $(id).setAttribute("aria-pressed", String(chosen));
   }
-  $("our-level").textContent = rankName(game.levels[0]);
-  $("their-level").textContent = rankName(game.levels[1]);
-  flashLevels();
-  $("our-names").innerHTML =
-    `<span>${room?.spectator ? escape(playerName(0)) : "You"}</span> & <span translate="no">${escape(playerName(2))}</span>`;
-  $("their-names").textContent = `${playerName(1)} & ${playerName(3)}`;
-  $("round").textContent =
-    `HAND ${String(Math.max(1, game.round)).padStart(2, "0")}`;
-  $("level-label").textContent = `Playing Level ${rankName(game.level)}`;
-  $("wild-label").textContent = `${rankName(game.level)}♥ is wild`;
-  for (let p = 0; p < 4; p++) {
-    const el = $(`player-${p}`),
-      seatStatus = tableStatus(game, p),
-      place = seatStatus.place;
-    el.dataset.team = p % 2 ? "b" : "a";
-    el.title = room?.spectator
-      ? p % 2
-        ? "Team B"
-        : "Team A"
-      : p % 2
-        ? "Opponents"
-        : "Your Team";
-    el.classList.toggle("table-owner", seatStatus.owner);
-    el.classList.toggle("has-passed", seatStatus.passed && place < 0);
-    let badge = el.querySelector(".seat-status");
-    if (!badge) {
-      badge = document.createElement("span");
-      badge.className = "seat-status";
-      el.append(badge);
-    }
-    badge.textContent = seatStatus.label;
-    badge.hidden = !seatStatus.label;
-    el.classList.toggle("active", game.phase === "playing" && game.turn === p);
-    // A soft pulse shows when an AI seat is choosing its move.
-    const aiSeat =
-      mode === "practice" ? p !== 0 : !!room?.members[(room.seat + p) % 4]?.bot;
-    el.classList.toggle(
-      "thinking",
-      aiSeat && !paused && game.phase === "playing" && game.turn === p,
-    );
-    el.querySelector(".avatar").textContent = playerName(p)
-      .slice(0, 1)
-      .toUpperCase();
-    el.querySelector("b").innerHTML =
-      (p === 0 && !room?.spectator
-        ? "You"
-        : `<span translate="no">${escape(playerName(p))}</span>`) +
-      (p === 2 && !room?.spectator
-        ? '<span class="partner-tag">PARTNER</span>'
-        : "");
-    let back = el.querySelector(".seat-back");
-    if (!back) {
-      back = document.createElement("i");
-      back.className = "card-back seat-back";
-      back.setAttribute("aria-hidden", "true");
-      el.append(back);
-    }
-    back.hidden =
-      (p === 0 && !room?.spectator) ||
-      game.phase === "ready" ||
-      !(game.counts?.[p] ?? game.hands[p].length);
-    const offline = room && !room.members[(room.seat + p) % 4]?.online;
-    el.querySelector("small").textContent =
-      place >= 0
-        ? `${["1st", "2nd", "3rd", "4th"][place]} place`
-        : game.phase === "ready"
-          ? p === 0
-            ? "Your seat"
-            : "27 cards"
-          : `${cardCount(game.counts?.[p] ?? game.hands[p].length)}${room?.members[(room.seat + p) % 4]?.bot ? " · AI" : offline ? " · Away" : ""}`;
-    el.querySelector("small").classList.toggle("finish-place", place >= 0);
-    // What this seat did in the current trick, so the whole trick can be read
-    // at a glance rather than only the play on top.
-    let seatPlay = el.querySelector(".seat-play");
-    if (!seatPlay) {
-      seatPlay = document.createElement("span");
-      seatPlay.className = "seat-play";
-      el.append(seatPlay);
-    }
-    const lastMove = game.phase === "playing" ? game.lastMoves?.[p] || "" : "";
-    const showPlay = !!lastMove && lastMove !== "Finished" && !seatStatus.owner;
-    if (seatPlay.textContent !== (showPlay ? lastMove : ""))
-      seatPlay.textContent = showPlay ? lastMove : "";
-    seatPlay.hidden = !showPlay;
-    seatPlay.classList.toggle("is-pass", lastMove === "Pass");
-    let tribute = el.querySelector(".tribute-chip");
-    if (!tribute) {
-      tribute = document.createElement("span");
-      tribute.className = "tribute-chip";
-      el.append(tribute);
-    }
-    const marker = tributeMarker(p);
-    if (tribute.dataset.marker !== marker) {
-      tribute.dataset.marker = marker;
-      tribute.innerHTML = marker;
-    }
-    tribute.hidden = !marker;
-    tribute.classList.toggle("is-none", marker.includes(">No Tribute<"));
-    // Few cards left: a player close to going out deserves attention.
-    const left = game.counts?.[p] ?? game.hands[p].length;
-    const live = game.phase === "playing" && left > 0 && place < 0;
-    el.classList.toggle("low-cards", live && left <= 6);
-    el.classList.toggle("critical-cards", live && left <= 2);
-    el.querySelector("small").dataset.place = place >= 0 ? place + 1 : "";
-  }
+  $("room-btn").hidden = !online;
+  $("new-btn").textContent = watching
+    ? "Stop Watching"
+    : online
+      ? "Leave Room"
+      : "New Game";
+}
+function renderBoard() {
+  renderScores();
+  for (let p = 0; p < 4; p++) renderSeat(p);
   renderHand();
   $("hand-count").textContent =
     game.phase === "ready"
       ? "27 cards to begin"
       : cardCount(game.hands[0].length);
   $("sort-select").disabled = $("stack-btn").disabled = game.phase === "ready";
-  const center = $("table-center");
   document.querySelector(".table").dataset.phase = game.phase;
-  if (room?.stage === "closed") {
-    center.innerHTML =
-      '<p class="played-by">ROOM CLOSED</p><p class="table-title">A player left the table.</p><p class="table-subtitle">Create another room to play again.</p><button class="gold-btn" data-action="another-room">Find a New Table</button>';
-    status("This match has ended. You can start a new room or practice.");
-  } else if (["round-over", "game-over"].includes(game.phase)) {
-    const result = game.result;
-    if (
-      mode === "practice" &&
-      game.phase === "game-over" &&
-      !game.__statsRecorded
-    ) {
-      game.__statsRecorded = true;
-      stats.record(result.winner === 0);
-    }
-    center.innerHTML = `<p class="played-by">${result.gameWon ? "MATCH COMPLETE" : "HAND COMPLETE"}</p><p class="table-title">${room?.spectator ? (result.winner === 0 ? "Team A wins." : "Team B wins.") : result.winner === 0 ? "Your team wins." : "Opponents win."}</p><p class="table-subtitle">${result.gameWon ? "The climb to Ace is complete." : `1st & ${result.partnerPlace === 2 ? "2nd" : result.partnerPlace === 3 ? "3rd" : "4th"} · Now on ${rankName(game.levels[result.winner])}`}</p>${levelSummary(result)}${canDeal() ? `<button id="next-btn" class="gold-btn">${result.gameWon ? "Play Again" : "Deal Next Hand"} ↗</button>` : '<p class="table-subtitle">Waiting for the host to deal.</p>'}`;
-    $("last-action").textContent = result.order
-      .map((p, i) => `${i + 1}. ${playerName(p)}`)
-      .join(" · ");
-    status(
-      result.demotion
-        ? "The failed Ace team returns to level 2."
-        : `A ${result.partnerPlace === 2 ? "double-up" : `1–${result.partnerPlace}`} finish. ${result.gameWon ? "Match complete." : `Winning promotion: +${result.delta}.`}`,
-    );
-  } else if (game.phase === "tribute") {
-    center.innerHTML = `<div class="watermark">进贡</div><p class="combo-name">A little give and take.</p><p class="table-subtitle">${owesTribute() ? "Select a card of 10 or lower to return." : "Waiting for tribute returns."}</p>`;
-    status(
-      owesTribute()
-        ? `Return one card to ${playerName(game.returns[0].to)}.`
-        : "Your hand is ready. Waiting for the other players to return tribute.",
-    );
-    $("last-action").textContent = "The highest tribute payer will lead.";
-  } else if (game.phase === "playing") {
-    if (game.trick) {
-      const m = game.trick.move;
-      center.innerHTML = `<p class="played-by played-owner" data-team="${game.trick.player % 2 ? "b" : "a"}"><span translate="no">${escape(playerName(game.trick.player))}</span><span>Played</span></p><div class="played-cards" data-count="${m.cards.length}">${m.cards.map((c) => cardsHTML(c)).join("")}</div><p class="combo-name ${m.bomb ? "bomb-label" : ""}">${label(m)}</p>`;
-      const subs = m.cards.flatMap((c, i) =>
-        wild(c, game.level)
-          ? [`${rankName(c.r)}♥ → ${rankName(m.as[i].r)}${m.as[i].s}`]
-          : [],
-      );
-      $("last-action").textContent = subs.length
-        ? `Declared: ${subs.join(" · ")}`
-        : "";
-      if (!subs.length)
-        $("last-action").innerHTML =
-          `<span>${game.passes} / 3</span> <span>Passes</span>`;
-    } else {
-      center.innerHTML = `<div class="watermark">掼蛋</div><p class="table-title">${game.turn === 0 && !room?.spectator ? "The table is yours." : `${escape(playerName(game.turn))} has the lead.`}</p><p class="table-subtitle">A fresh trick. Any legal combination.</p>`;
-      $("last-action").textContent =
-        `Level Team: ${game.declarer === 0 ? "Your Team" : "Opponents"} · Level ${rankName(game.level)}`;
-    }
-    status(
-      game.turn === 0
-        ? game.trick
-          ? game.trick.player === 2 && !room?.spectator
-            ? "Your partner is winning this trick. Pass to let it stand, or play over it."
-            : `Your turn. Beat the ${game.trick.move.type.toLowerCase()} or pass.`
-          : "Your lead. Play any legal combination."
-        : `${playerName(game.turn)} ${mode === "online" ? "is up." : "is thinking…"}`,
-    );
-  } else {
-    center.innerHTML =
-      '<div class="watermark">掼蛋</div><p class="table-title">A good hand. A better partnership.</p><p class="table-subtitle">Climb together from 2 to Ace.</p><div class="start-actions"><button class="gold-btn" id="start-btn">Deal a Practice Hand ↗</button><button id="tutorial-btn" class="quiet">Learn to Play</button></div>';
-    $("last-action").textContent = "108 Cards · 4 Players · 2 Teams";
-    status("Play with an AI partner, or choose Online 2v2 to invite friends.");
-  }
+  centerView()($("table-center"));
   $("status").classList.toggle("warning", canPlay() || owesTribute());
-  $("pause-btn").hidden = mode !== "practice" || game.phase !== "playing";
-  $("pause-btn").textContent = paused ? "Resume" : "Pause";
-  $("pause-btn").setAttribute("aria-pressed", String(paused));
-  $("practice-notice").hidden = mode !== "practice" || game.phase === "ready";
-  $("practice-notice").textContent = paused
-    ? "Practice paused. Resume when you are ready."
-    : "Practice saved on this device.";
-  if (paused) status("Practice paused. Resume when you are ready.");
+  renderPracticeControls();
   $("organize-btn").disabled = !game.hands[0].length || game.phase === "ready";
   renderTakeBack();
+  const latestPlay = game.playedCards?.at(-1);
+  renderReminder(latestPlay);
+  savePractice();
+  renderSpectatorLabels();
+  playedHistory.refresh();
+  renderActions();
+  animateNewPlay(latestPlay);
+}
+function renderScores() {
+  $("our-level").textContent = rankName(game.levels[0]);
+  $("their-level").textContent = rankName(game.levels[1]);
+  flashLevels();
+  $("our-names").innerHTML =
+    `<span>${room?.spectator ? escape(playerName(0)) : "You"}</span> & <span translate="no">${escape(playerName(2))}</span>`;
+  $("their-names").textContent = `${playerName(1)} & ${playerName(3)}`;
+  $("round").textContent = `Hand ${Math.max(1, game.round)}`;
+  $("level-label").textContent = `Playing Level ${rankName(game.level)}`;
+  $("wild-label").textContent = `${rankName(game.level)}♥ is wild`;
+}
+
+// Each seat around the table: name, cards left, finish place, its play in
+// the current trick and any tribute marker.
+const seatMember = (p) => room?.members[(room.seat + p) % 4];
+const cardsLeft = (p) => game.counts?.[p] ?? game.hands[p].length;
+const isAiSeat = (p) => (mode === "practice" ? p !== 0 : !!seatMember(p)?.bot);
+const FINISH_PLACES = ["1st", "2nd", "3rd", "4th"];
+// A seat's badge, card back, trick play and tribute chip are created on first use.
+function seatPart(el, className, tag = "span") {
+  const selector = "." + className.split(" ").at(-1);
+  let part = el.querySelector(selector);
+  if (!part) {
+    part = document.createElement(tag);
+    part.className = className;
+    el.append(part);
+  }
+  return part;
+}
+function seatNameHTML(p) {
+  const seated = !room?.spectator;
+  const name =
+    p === 0 && seated
+      ? "You"
+      : `<span translate="no">${escape(playerName(p))}</span>`;
+  return (
+    name + (p === 2 && seated ? '<span class="partner-tag">Partner</span>' : "")
+  );
+}
+function seatNote(p) {
+  if (seatMember(p)?.bot) return " · AI";
+  return room && !seatMember(p)?.online ? " · Away" : "";
+}
+function seatCaption(p, place) {
+  if (place >= 0) return `${FINISH_PLACES[place]} place`;
+  if (game.phase === "ready") return p === 0 ? "Your seat" : "27 cards";
+  return `${cardCount(cardsLeft(p))}${seatNote(p)}`;
+}
+function renderSeatBadge(el, text) {
+  const badge = seatPart(el, "seat-status");
+  badge.textContent = text;
+  badge.hidden = !text;
+}
+function renderSeatBack(el, p) {
+  const back = seatPart(el, "card-back seat-back", "i");
+  back.setAttribute("aria-hidden", "true");
+  back.hidden =
+    (p === 0 && !room?.spectator) || game.phase === "ready" || !cardsLeft(p);
+}
+// What this seat did in the current trick, so the whole trick can be read
+// at a glance rather than only the play on top.
+function renderSeatPlay(el, p, owner) {
+  const seatPlay = seatPart(el, "seat-play");
+  const lastMove = game.phase === "playing" ? game.lastMoves?.[p] || "" : "";
+  const shown = lastMove && lastMove !== "Finished" && !owner ? lastMove : "";
+  if (seatPlay.textContent !== shown) seatPlay.textContent = shown;
+  seatPlay.hidden = !shown;
+  seatPlay.classList.toggle("is-pass", lastMove === "Pass");
+}
+function renderTributeChip(el, p) {
+  const tribute = seatPart(el, "tribute-chip");
+  const marker = tributeMarker(p);
+  if (tribute.dataset.marker !== marker) {
+    tribute.dataset.marker = marker;
+    tribute.innerHTML = marker;
+  }
+  tribute.hidden = !marker;
+  tribute.classList.toggle("is-none", marker.includes(">No Tribute<"));
+}
+// Few cards left: a player close to going out deserves attention.
+function renderCardWarning(el, p, place) {
+  const left = cardsLeft(p);
+  const live = game.phase === "playing" && left > 0 && place < 0;
+  el.classList.toggle("low-cards", live && left <= 6);
+  el.classList.toggle("critical-cards", live && left <= 2);
+}
+function renderSeat(p) {
+  const el = $(`player-${p}`),
+    seatStatus = tableStatus(game, p),
+    place = seatStatus.place,
+    onTurn = game.phase === "playing" && game.turn === p;
+  el.dataset.team = p % 2 ? "b" : "a";
+  el.title = teamTitle(p % 2);
+  el.classList.toggle("table-owner", seatStatus.owner);
+  el.classList.toggle("has-passed", seatStatus.passed && place < 0);
+  renderSeatBadge(el, seatStatus.label);
+  el.classList.toggle("active", onTurn);
+  // A soft pulse shows when an AI seat is choosing its move.
+  el.classList.toggle("thinking", isAiSeat(p) && !paused && onTurn);
+  el.querySelector(".avatar").textContent = playerName(p)
+    .slice(0, 1)
+    .toUpperCase();
+  el.querySelector("b").innerHTML = seatNameHTML(p);
+  renderSeatBack(el, p);
+  const caption = el.querySelector("small");
+  caption.textContent = seatCaption(p, place);
+  caption.classList.toggle("finish-place", place >= 0);
+  renderSeatPlay(el, p, seatStatus.owner);
+  renderTributeChip(el, p);
+  renderCardWarning(el, p, place);
+  caption.dataset.place = place >= 0 ? place + 1 : "";
+}
+
+// The middle of the table, by stage of the hand.
+function centerView() {
+  if (room?.stage === "closed") return renderClosedRoom;
+  if (["round-over", "game-over"].includes(game.phase)) return renderResult;
+  if (game.phase === "tribute") return renderTributeCenter;
+  return game.phase === "playing" ? renderPlayingCenter : renderWelcome;
+}
+function renderClosedRoom(center) {
+  center.innerHTML =
+    '<p class="played-by">Room Closed</p><p class="table-title">A player left the table.</p><p class="table-subtitle">Create another room to play again.</p><button class="gold-btn" data-action="another-room">Find a New Table</button>';
+  status("This match has ended. You can start a new room or practice.");
+}
+function recordPracticeMatch(result) {
+  if (mode !== "practice" || game.phase !== "game-over") return;
+  if (game.__statsRecorded) return;
+  game.__statsRecorded = true;
+  stats.record(result.winner === 0);
+}
+function winnerLine(result) {
+  if (room?.spectator)
+    return result.winner === 0 ? "Team A wins." : "Team B wins.";
+  return result.winner === 0 ? "Your team wins." : "Opponents win.";
+}
+function resultSubtitle(result) {
+  if (result.gameWon) return "The climb to Ace is complete.";
+  return `1st & ${FINISH_PLACES[result.partnerPlace - 1]} · Now on ${rankName(game.levels[result.winner])}`;
+}
+function nextHandHTML(result) {
+  if (!canDeal())
+    return '<p class="table-subtitle">Waiting for the host to deal.</p>';
+  return `<button id="next-btn" class="gold-btn">${result.gameWon ? "Play Again" : "Deal Next Hand"} ↗</button>`;
+}
+function resultStatus(result) {
+  if (result.demotion) return "The failed Ace team returns to level 2.";
+  const finish =
+    result.partnerPlace === 2 ? "double-up" : `1–${result.partnerPlace}`;
+  const outcome = result.gameWon
+    ? "Match complete."
+    : `Winning promotion: +${result.delta}.`;
+  return `A ${finish} finish. ${outcome}`;
+}
+function renderResult(center) {
+  const result = game.result;
+  recordPracticeMatch(result);
+  center.innerHTML = `<p class="played-by">${result.gameWon ? "Match Complete" : "Hand Complete"}</p><p class="table-title">${winnerLine(result)}</p><p class="table-subtitle">${resultSubtitle(result)}</p>${levelSummary(result)}${nextHandHTML(result)}`;
+  $("last-action").textContent = result.order
+    .map((p, i) => `${i + 1}. ${playerName(p)}`)
+    .join(" · ");
+  status(resultStatus(result));
+}
+function renderTributeCenter(center) {
+  const owes = owesTribute();
+  center.innerHTML = `<div class="watermark">进贡</div><p class="combo-name">A little give and take.</p><p class="table-subtitle">${owes ? "Select a card of 10 or lower to return." : "Waiting for tribute returns."}</p>`;
+  status(
+    owes
+      ? `Return one card to ${playerName(game.returns[0].to)}.`
+      : "Your hand is ready. Waiting for the other players to return tribute.",
+  );
+  $("last-action").textContent = "The highest tribute payer will lead.";
+}
+// Level-rank hearts played as other cards, e.g. "2♥ → 9♠".
+const wildDeclarations = (m) =>
+  m.cards.flatMap((c, i) =>
+    wild(c, game.level)
+      ? [`${rankName(c.r)}♥ → ${rankName(m.as[i].r)}${m.as[i].s}`]
+      : [],
+  );
+function renderTrick(center) {
+  const m = game.trick.move;
+  center.innerHTML = `<p class="played-by played-owner" data-team="${game.trick.player % 2 ? "b" : "a"}"><span translate="no">${escape(playerName(game.trick.player))}</span><span>Played</span></p><div class="played-cards" data-count="${m.cards.length}">${m.cards.map((c) => cardsHTML(c)).join("")}</div><p class="combo-name ${m.bomb ? "bomb-label" : ""}">${label(m)}</p>`;
+  const subs = wildDeclarations(m);
+  if (subs.length)
+    $("last-action").textContent = `Declared: ${subs.join(" · ")}`;
+  else
+    $("last-action").innerHTML =
+      `<span>${game.passes} / 3</span> <span>Passes</span>`;
+}
+function renderOpenLead(center) {
+  const yours = game.turn === 0 && !room?.spectator;
+  center.innerHTML = `<div class="watermark">掼蛋</div><p class="table-title">${yours ? "The table is yours." : `${escape(playerName(game.turn))} has the lead.`}</p><p class="table-subtitle">A fresh trick. Any legal combination.</p>`;
+  $("last-action").textContent =
+    `Level Team: ${game.declarer === 0 ? "Your Team" : "Opponents"} · Level ${rankName(game.level)}`;
+}
+function playingStatus() {
+  if (game.turn !== 0)
+    return `${playerName(game.turn)} ${mode === "online" ? "is up." : "is thinking…"}`;
+  if (!game.trick) return "Your lead. Play any legal combination.";
+  if (game.trick.player === 2 && !room?.spectator)
+    return "Your partner is winning this trick. Pass to let it stand, or play over it.";
+  return `Your turn. Beat the ${game.trick.move.type.toLowerCase()} or pass.`;
+}
+function renderPlayingCenter(center) {
+  if (game.trick) renderTrick(center);
+  else renderOpenLead(center);
+  status(playingStatus());
+}
+function renderWelcome(center) {
+  center.innerHTML =
+    '<div class="watermark">掼蛋</div><p class="table-title">A good hand. A better partnership.</p><p class="table-subtitle">Climb together from 2 to Ace.</p><div class="start-actions"><button class="gold-btn" id="start-btn">Deal a Practice Hand ↗</button><button id="tutorial-btn" class="quiet">Learn to Play</button></div>';
+  $("last-action").textContent = "108 Cards · 4 Players · 2 Teams";
+  status("Play with an AI partner, or choose Online 2v2 to invite friends.");
+}
+
+const PAUSED_NOTICE = "Practice paused. Resume when you are ready.";
+function renderPracticeControls() {
+  const practice = mode === "practice";
+  $("pause-btn").hidden = !practice || game.phase !== "playing";
+  $("pause-btn").textContent = paused ? "Resume" : "Pause";
+  $("pause-btn").setAttribute("aria-pressed", String(paused));
+  $("practice-notice").hidden = !practice || game.phase === "ready";
+  $("practice-notice").textContent = paused
+    ? PAUSED_NOTICE
+    : "Practice saved on this device.";
+  if (paused) status(PAUSED_NOTICE);
+}
+function renderReminder(latestPlay) {
   const reminder = $("table-reminder");
   reminder.hidden = game.phase !== "playing";
   reminder.innerHTML = game.trick
     ? `<span>To Beat</span><strong>${label(game.trick.move)}</strong><span translate="no">${escape(playerName(game.trick.player))}</span>`
     : "<span>Your Next Play</span><strong>Any Legal Combination</strong>";
-  const latestPlay = game.playedCards?.at(-1);
-  if (!game.trick && latestPlay && game.phase === "playing") {
+  if (!game.trick && latestPlay && game.phase === "playing")
     reminder.innerHTML += `<span class="previous-trick"><span>Last Play</span>: <span translate="no">${escape(playerName(latestPlay.player))}</span> · <span>${label(latestPlay.move)}</span></span>`;
-  }
-  if (mode === "practice") {
-    const saved = session.save(game);
-    if (!paused && !saved)
-      $("practice-notice").textContent = "Practice · Session Only";
-  }
-  if (room?.spectator) {
+}
+function savePractice() {
+  if (mode !== "practice") return;
+  const saved = session.save(game);
+  if (!paused && !saved)
+    $("practice-notice").textContent = "Practice · Session Only";
+}
+function renderSpectatorLabels() {
+  const watching = !!room?.spectator;
+  if (watching) {
     status("Watching live · All hands are private.");
     $("hand-count").textContent = "Spectator";
   }
   document.querySelector(".team-score > span").firstChild.textContent =
-    room?.spectator ? "Team A " : "Your Team ";
+    `${teamTitle(0)} `;
   document.querySelector(
     ".team-score.opponents > span",
-  ).firstChild.textContent = room?.spectator ? "Team B " : "Opponents ";
-  document.querySelector(".hand-heading h1").firstChild.textContent =
-    room?.spectator ? "Live Table " : "Your Hand ";
-  playedHistory.refresh();
-  renderActions();
-  const nextVisual = `${mode}:${room?.code || game.practiceId || "practice"}:${game.round}:${game.playedCards?.length || 0}`;
-  if (visualSignature !== nextVisual) {
-    const initial = !visualSignature;
-    visualSignature = nextVisual;
-    if (!initial && latestPlay) {
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-        $("table-center")
-          .querySelectorAll(".played-cards .card")
-          .forEach((card, i) =>
-            card.animate(
-              [
-                { opacity: 0, transform: "translateY(10px) scale(.96)" },
-                { opacity: 1, transform: "translateY(0) scale(1)" },
-              ],
-              { duration: 220, delay: Math.min(i, 5) * 22, easing: "ease-out" },
-            ),
-          );
-    }
-  }
+  ).firstChild.textContent = `${teamTitle(1)} `;
+  document.querySelector(".hand-heading h1").firstChild.textContent = watching
+    ? "Live Table "
+    : "Your Hand ";
+}
+// A new play slides onto the table (not on first load, nor under reduced motion).
+function animateNewPlay(latestPlay) {
+  const nextVisual = `${mode}:${tableId()}:${game.round}:${game.playedCards?.length || 0}`;
+  if (visualSignature === nextVisual) return;
+  const initial = !visualSignature;
+  visualSignature = nextVisual;
+  if (initial || !latestPlay) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  $("table-center")
+    .querySelectorAll(".played-cards .card")
+    .forEach((card, i) =>
+      card.animate(
+        [
+          { opacity: 0, transform: "translateY(10px) scale(.96)" },
+          { opacity: 1, transform: "translateY(0) scale(1)" },
+        ],
+        { duration: 220, delay: Math.min(i, 5) * 22, easing: "ease-out" },
+      ),
+    );
 }
 // Both teams' levels after a hand, with the winners' promotion called out.
+// Only the old Ace declarers can be demoted. Winners otherwise climb to at
+// least 3, so a winner on 2 means the winners themselves were demoted.
+function demotedTeam(result) {
+  if (!result.demotion) return -1;
+  return game.levels[result.winner] === 2 ? result.winner : 1 - result.winner;
+}
+function levelChange(t, result, demoted) {
+  if (demoted === t) return "Back to 2";
+  if (result.winner !== t) return "";
+  return result.gameWon ? "Match Won" : `+${result.delta}`;
+}
 function levelSummary(result) {
-  // Only the old Ace declarers can be demoted. Winners otherwise climb to at
-  // least 3, so a winner on 2 means the winners themselves were demoted.
-  const demoted = !result.demotion
-    ? -1
-    : game.levels[result.winner] === 2
-      ? result.winner
-      : 1 - result.winner;
+  const demoted = demotedTeam(result);
   const team = (t) => {
-    const name = room?.spectator
-      ? t === 0
-        ? "Team A"
-        : "Team B"
-      : t === 0
-        ? "Your Team"
-        : "Opponents";
-    const won = result.winner === t;
-    const change =
-      demoted === t
-        ? "Back to 2"
-        : won
-          ? result.gameWon
-            ? "Match Won"
-            : `+${result.delta}`
-          : "";
-    return `<div class="level-result ${won ? "won" : ""}" data-team="${t ? "b" : "a"}"><span>${name}</span><strong>${rankName(game.levels[t])}</strong>${change ? `<em>${change}</em>` : ""}</div>`;
+    const won = result.winner === t,
+      change = levelChange(t, result, demoted);
+    return `<div class="level-result ${won ? "won" : ""}" data-team="${t ? "b" : "a"}"><span>${teamTitle(t)}</span><strong>${rankName(game.levels[t])}</strong>${change ? `<em>${change}</em>` : ""}</div>`;
   };
   return `<div class="level-results">${team(0)}${team(1)}</div>`;
 }
@@ -601,34 +700,47 @@ function flashLevels() {
   }
   shownLevels = now;
 }
+function handHTML() {
+  if (game.phase === "ready")
+    return '<div class="empty-hand">Your cards appear here after the deal.</div>';
+  return (
+    grouping.renderHand() ||
+    '<div class="empty-hand">You’re out. Cheer on your partner.</div>'
+  );
+}
+// The card or group name that had focus, found again after a redraw.
+function focusedHandSelector() {
+  const data = document.activeElement?.dataset;
+  if (data?.card) return `[data-card="${CSS.escape(data.card)}"]`;
+  return data?.pickGroup
+    ? `[data-pick-group="${CSS.escape(data.pickGroup)}"]`
+    : null;
+}
+// Card count drives the overlap that keeps the hand in one row (style.css).
+function fitHand(hand) {
+  const stackCount = hand.querySelectorAll(":scope > .rank-stack").length;
+  hand.classList.toggle("stacked", stackCount > 0);
+  hand.style.setProperty(
+    "--n",
+    Math.max(1, stackCount || hand.querySelectorAll(".card").length),
+  );
+}
+function writeHand(html) {
+  if (withoutTabStops($("hand").innerHTML) !== html) $("hand").innerHTML = html;
+}
 function renderHand() {
+  const hand = $("hand");
   if (room?.spectator) {
-    $("hand").innerHTML =
-      '<div class="empty-hand">Spectating · All hands are private. Watch the table and Played Cards.</div>';
+    writeHand(
+      '<div class="empty-hand">Spectating · All hands are private. Watch the table and Played Cards.</div>',
+    );
     return;
   }
-  const active = document.activeElement;
-  const focus = active?.dataset?.card;
-  const groupFocus = active?.dataset?.pickGroup;
-  const html =
-    game.phase === "ready"
-      ? '<div class="empty-hand">Your cards appear here after the deal.</div>'
-      : grouping.renderHand() ||
-        '<div class="empty-hand">You’re out. Cheer on your partner.</div>';
-  if ($("hand").innerHTML !== html) $("hand").innerHTML = html;
-  // Card count drives the overlap that keeps the hand in one row (style.css).
-  const stackCount = $("hand").querySelectorAll(":scope > .rank-stack").length;
-  $("hand").classList.toggle("stacked", stackCount > 0);
-  $("hand").style.setProperty(
-    "--n",
-    Math.max(1, stackCount || $("hand").querySelectorAll(".card").length),
-  );
+  const selector = focusedHandSelector();
+  writeHand(handHTML());
+  fitHand(hand);
+  setCardTabStops();
   animateDeal();
-  const selector = focus
-    ? `[data-card="${CSS.escape(focus)}"]`
-    : groupFocus
-      ? `[data-pick-group="${CSS.escape(groupFocus)}"]`
-      : null;
   if (selector)
     document.querySelector(selector)?.focus({ preventScroll: true });
 }
@@ -658,38 +770,42 @@ function renderSelection() {
 }
 let declarationHTML = "",
   selectionPreviewHTML = "";
-function renderActions() {
-  grouping.refreshControls();
-  const legal = legalSelection();
+// When the selected cards can be read more than one way, choose which to play.
+function renderDeclaration(legal) {
   if (!legal.some((m) => m.key === declared)) declared = legal[0]?.key || "";
   $("declaration").hidden = legal.length < 2 || owesTribute();
   const choices = legal
     .map(
       (m) =>
-        `<option value="${m.key}" ${m.key === declared ? "selected" : ""}>${label(m)}${m.suit ? " " + m.suit : ""}${m.type === "Full house" ? " + " + rankName(m.ranks[3]) + " Pair" : ""}</option>`,
+        `<option value="${m.key}" ${m.key === declared ? "selected" : ""}>${declarationLabel(m)}</option>`,
     )
     .join("");
   if (choices !== declarationHTML) {
     $("declaration").innerHTML = choices;
     declarationHTML = choices;
   }
+}
+function playDisabled(legal) {
+  if (busy || (mode === "online" && !connected)) return true;
+  if (room?.stage === "closed") return true;
+  return owesTribute() ? !tributeReady() : !canPlay() || !legal.length;
+}
+function playButtonLabel() {
+  if (busy) return "Sending…";
+  if (owesTribute()) return "Return Card";
+  if (!selected.size) return "Play Cards";
+  return `Play ${selected.size} card${selected.size > 1 ? "s" : ""}`;
+}
+function renderActionButtons(legal) {
   $("clear-btn").disabled = !selected.size || busy;
   $("undo-selection").disabled = !selectionHistory.stack.length || busy;
   $("hint-btn").disabled = !canPlay();
   $("pass-btn").disabled = !canPlay() || !game.trick;
-  $("play-btn").disabled =
-    busy ||
-    (mode === "online" && !connected) ||
-    room?.stage === "closed" ||
-    (owesTribute() ? !tributeReady() : !canPlay() || !legal.length);
-  $("play-btn").textContent = busy
-    ? "Sending…"
-    : owesTribute()
-      ? "Return Card"
-      : selected.size
-        ? `Play ${selected.size} card${selected.size > 1 ? "s" : ""}`
-        : "Play Cards";
-  const feedback = playFeedback({
+  $("play-btn").disabled = playDisabled(legal);
+  $("play-btn").textContent = playButtonLabel();
+}
+const actionFeedback = () =>
+  playFeedback({
     phase: game.phase,
     paused,
     connected: mode !== "online" || connected,
@@ -699,42 +815,55 @@ function renderActions() {
     turn: game.turn,
     remaining: game.hands[0].length,
   });
-  $("turn-indicator").textContent = feedback.label;
-  $("turn-indicator").dataset.state = feedback.state;
-  $("selection-label").textContent = selected.size
-    ? owesTribute()
-      ? tributeReady()
-        ? "Ready to return this card."
-        : "Return a card of 10 or lower."
-      : legal.length
-        ? label(legal.find((m) => m.key === declared) || legal[0])
-        : moves(
-              game.hands[0].filter((c) => selected.has(c.id)),
-              game.level,
-              null,
-              true,
-            ).length
-          ? "These cards cannot beat the table. Try Hint."
-          : "Choose a valid combination."
-    : feedback.help;
+function selectionLabel(legal, feedback) {
+  if (!selected.size) return feedback.help;
+  if (owesTribute())
+    return tributeReady()
+      ? "Ready to return this card."
+      : "Return a card of 10 or lower.";
+  if (legal.length)
+    return label(legal.find((m) => m.key === declared) || legal[0]);
+  return moves(selectedCards(), game.level, null, true).length
+    ? "These cards cannot beat the table. Try Hint."
+    : "Choose a valid combination.";
+}
+const chipFace = (c) => {
+  if (c.r < 15) return rankName(c.r) + c.s;
+  return c.r === 16 ? "★" : "☆";
+};
+const selectionChipHTML = (c) =>
+  `<button type="button" data-remove-card="${escape(c.id)}" ${busy ? "disabled" : ""} class="selection-chip ${isRedCard(c) ? "red" : ""}" aria-label="${escape(rankName(c.r) + " " + c.s)}"><span translate="no">${chipFace(c)}</span><span aria-hidden="true">×</span></button>`;
+// Removing a chip keeps focus among the chips, or on Undo when none are left.
+function refocusChips(preview, removedId) {
+  (
+    preview.querySelector(`[data-remove-card="${CSS.escape(removedId)}"]`) ||
+    preview.querySelector("button") ||
+    $("undo-selection")
+  ).focus({ preventScroll: true });
+}
+function renderSelectionPreview(legal) {
   const preview = $("selection-preview");
   preview.hidden = !selected.size || !!room?.spectator;
   preview.dataset.valid = String(
     owesTribute() ? tributeReady() : legal.length > 0,
   );
-  const picked = game.hands[0].filter((c) => selected.has(c.id));
-  const previewHTML = `<span class="preview-caption">Selected · Tap to Remove</span><div class="selection-chips">${picked.map((c) => `<button type="button" data-remove-card="${escape(c.id)}" ${busy ? "disabled" : ""} class="selection-chip ${isRedCard(c) ? "red" : ""}" aria-label="${escape(rankName(c.r) + " " + c.s)}"><span translate="no">${c.r >= 15 ? (c.r === 16 ? "★" : "☆") : rankName(c.r) + c.s}</span><span aria-hidden="true">×</span></button>`).join("")}</div>`;
-  if (selectionPreviewHTML !== previewHTML) {
-    selectionPreviewHTML = previewHTML;
-    const focused = document.activeElement?.dataset?.removeCard;
-    preview.innerHTML = previewHTML;
-    if (focused)
-      (
-        preview.querySelector(`[data-remove-card="${CSS.escape(focused)}"]`) ||
-        preview.querySelector("button") ||
-        $("undo-selection")
-      ).focus({ preventScroll: true });
-  }
+  const previewHTML = `<span class="preview-caption">Selected · Tap to Remove</span><div class="selection-chips">${selectedCards().map(selectionChipHTML).join("")}</div>`;
+  if (selectionPreviewHTML === previewHTML) return;
+  selectionPreviewHTML = previewHTML;
+  const focused = document.activeElement?.dataset?.removeCard;
+  preview.innerHTML = previewHTML;
+  if (focused) refocusChips(preview, focused);
+}
+function renderActions() {
+  grouping.refreshControls();
+  const legal = legalSelection();
+  renderDeclaration(legal);
+  renderActionButtons(legal);
+  const feedback = actionFeedback();
+  $("turn-indicator").textContent = feedback.label;
+  $("turn-indicator").dataset.state = feedback.state;
+  $("selection-label").textContent = selectionLabel(legal, feedback);
+  renderSelectionPreview(legal);
   document.querySelector(".action-bar").dataset.state = feedback.state;
 }
 function schedule() {
@@ -762,7 +891,7 @@ function schedule() {
           render();
           schedule();
         } catch (e) {
-          toast(e.message);
+          showError(e.message);
         }
       },
       game.trick ? speed : leadDelay(speed),
@@ -772,38 +901,49 @@ function setSpeed(value) {
   speed = paceFrom(value);
   savePref("guandan-speed", String(speed));
 }
+// Practice deals continue the table record; after a finished match the next
+// deal starts a new match.
+function dealPractice() {
+  if (game.phase === "game-over") {
+    const scorebook = nextMatchScorebook(game.scorebook);
+    game = new Game();
+    game.scorebook = scorebook;
+  }
+  game.practiceId ??= crypto.randomUUID();
+  game.deal();
+}
+const PRACTICE_ACTIONS = {
+  play: (payload) => game.play(0, payload.cardIds, payload.declaration),
+  pass: () => game.pass(0),
+  tribute: (payload) => game.returnTribute(payload.cardId),
+  start: dealPractice,
+  next: dealPractice,
+};
+// Moves Take Back can undo.
+const UNDOABLE_ACTIONS = new Set(["play", "pass", "tribute"]);
+const takeBackCovers = (action) =>
+  mode === "practice" && preferences.takeBack && UNDOABLE_ACTIONS.has(action);
+function clearChoice() {
+  selected.clear();
+  selectionHistory.clear();
+  declared = "";
+  hintIndex = 0;
+}
 async function act(action, payload = {}) {
-  if (room?.spectator) return;
-  if (busy) return;
+  if (room?.spectator || busy) return;
   busy = true;
   renderActions();
-  const snapshot =
-    mode === "practice" &&
-    preferences.takeBack &&
-    ["play", "pass", "tribute"].includes(action);
+  const snapshot = takeBackCovers(action);
   if (snapshot) takeBack.remember(game);
   try {
+    // Practice moves apply at once; only online actions wait on the network.
     if (mode === "online") await net.action(action, payload);
-    else if (action === "play")
-      game.play(0, payload.cardIds, payload.declaration);
-    else if (action === "pass") game.pass(0);
-    else if (action === "tribute") game.returnTribute(payload.cardId);
-    else if (action === "start" || action === "next") {
-      if (game.phase === "game-over") {
-        const scorebook = nextMatchScorebook(game.scorebook);
-        game = new Game({ doubleUp: game.doubleUp });
-        game.scorebook = scorebook;
-      }
-      game.practiceId ??= crypto.randomUUID();
-      game.deal();
-    }
-    selected.clear();
-    selectionHistory.clear();
-    declared = "";
-    hintIndex = 0;
+    else PRACTICE_ACTIONS[action]?.(payload);
+    clearChoice();
+    clearError();
   } catch (e) {
     if (snapshot) takeBack.discard();
-    toast(e.message);
+    showError(e.message);
   } finally {
     busy = false;
     render();
@@ -829,10 +969,7 @@ $("takeback-btn").onclick = () => {
   const restored = takeBack.restore(game);
   if (!restored) return;
   game = restored;
-  selected.clear();
-  selectionHistory.clear();
-  declared = "";
-  hintIndex = 0;
+  clearChoice();
   toast("Took back your last move.");
   render();
   schedule();
@@ -866,7 +1003,7 @@ function showOnline(joinCode = "") {
     $("form-error").textContent = "Connecting…";
     const n = newNetwork();
     try {
-      join ? await n.join(code, name) : await n.create(name, game.doubleUp);
+      join ? await n.join(code, name) : await n.create(name);
       closeModal();
       history.replaceState(null, "", `?room=${room.code}`);
       toast("Share your room code with three friends.");
@@ -916,7 +1053,7 @@ function showRoomDetails() {
       await net.action("settings", { autoPlayMinutes: Number(e.target.value) });
       $("room-setting-status").textContent = "Room settings saved.";
     } catch (error) {
-      toast(error.message);
+      showError(error.message);
       e.target.value = String(room.autoPlayMinutes);
     } finally {
       e.target.disabled = false;
@@ -941,7 +1078,7 @@ function leaveConfirmation(toPractice = false) {
       closeModal();
       if (!toPractice) showOnline();
     } catch (e) {
-      toast(e.message);
+      showError(e.message);
     } finally {
       busy = false;
       render();
@@ -967,13 +1104,13 @@ function newPractice() {
   const s = stats.get();
   modal(
     "A Fresh Climb",
-    `<p>Start a new practice match with both teams on level 2.</p><p class="muted"><span>Matches</span>: ${s.matches} · <span>Wins</span>: ${s.wins}</p>${s.streak >= 2 ? `<p class="muted"><span>Current Win Streak</span>: ${s.streak}</p>` : ""}<label for="promotion-setting">Levels for a 1st–2nd Finish</label><select id="promotion-setting"><option value="3" ${game.doubleUp === 3 ? "selected" : ""}>+3 Levels</option><option value="4" ${game.doubleUp === 4 ? "selected" : ""}>+4 Levels (Original Variant)</option></select><button id="confirm-new" class="gold-btn">Deal a New Game</button>`,
+    `<p>Start a new practice match with both teams on level 2.</p><p class="muted"><span>Matches</span>: ${s.matches} · <span>Wins</span>: ${s.wins}</p>${s.streak >= 2 ? `<p class="muted"><span>Current Win Streak</span>: ${s.streak}</p>` : ""}<button id="confirm-new" class="gold-btn">Deal a New Game</button>`,
   );
   $("confirm-new").onclick = () => {
     session.clear();
     paused = false;
     grouping.reset();
-    game = new Game({ doubleUp: Number($("promotion-setting").value) });
+    game = new Game();
     selected.clear();
     closeModal();
     act("start");
@@ -984,7 +1121,7 @@ async function copyInvite(spectator = false) {
     try {
       await net.action("spectator-link");
     } catch (error) {
-      toast(error.message);
+      showError(error.message);
       return;
     }
   }
@@ -1007,65 +1144,77 @@ async function copyInvite(spectator = false) {
     );
   }
 }
-document.addEventListener("click", (e) => {
-  const remove = e.target.closest("[data-remove-card]");
-  if (remove && !busy) {
-    selectionHistory.remember(selected, declared);
-    selected.delete(remove.dataset.removeCard);
-    declared = "";
-    preferences.selection();
-    renderSelection();
-    return;
-  }
-  const card = e.target.closest("[data-card]");
-  if (card) {
-    if (busy || !["playing", "tribute"].includes(game.phase)) return;
-    const id = card.dataset.card;
-    selectionHistory.remember(selected, declared);
-    preferences.selection();
-    if (e.shiftKey && selectionAnchor) {
-      const cards = [
-        ...card
-          .closest("#hand, #grouped-cards")
-          .querySelectorAll("[data-card]"),
-      ].map((el) => el.dataset.card);
-      selectionRange(cards, selectionAnchor, id).forEach((value) =>
-        selected.add(value),
-      );
-    } else selected.has(id) ? selected.delete(id) : selected.add(id);
-    selectionAnchor = id;
-    declared = "";
-    renderSelection();
-    return;
-  }
-  if (e.target.closest("#start-btn")) act("start");
-  if (e.target.closest("#tutorial-btn")) tutorial.open();
-  if (e.target.closest("#next-btn")) act("next");
-  const addBot = e.target.closest("[data-add-bot]");
-  if (addBot)
-    act("add-bot", {
-      seat: Number(addBot.dataset.addBot),
-      level: $("bot-level")?.value || botLevel || preferences.difficulty,
-    });
-  const removeBot = e.target.closest("[data-remove-bot]");
-  if (removeBot)
-    act("remove-bot", { seat: Number(removeBot.dataset.removeBot) });
-  const seat = e.target.closest("[data-seat]");
-  if (seat) act("seat", { seat: Number(seat.dataset.seat) });
-  const a = e.target.closest("[data-action]")?.dataset.action;
-  if (a === "ready") act("ready", { ready: !room.members[room.seat].ready });
-  if (a === "start") act("start");
-  if (a === "copy") copyInvite();
-  if (a === "copy-spectator") copyInvite(true);
-  if (a === "stop-watching") {
+function removeChip(chip) {
+  selectionHistory.remember(selected, declared);
+  selected.delete(chip.dataset.removeCard);
+  declared = "";
+  preferences.selection();
+  renderSelection();
+}
+// Shift-click selects every card between the last card picked and this one.
+function selectRange(card, id) {
+  const cards = [
+    ...card.closest("#hand, #grouped-cards").querySelectorAll("[data-card]"),
+  ].map((el) => el.dataset.card);
+  selectionRange(cards, selectionAnchor, id).forEach((value) =>
+    selected.add(value),
+  );
+}
+function pickCard(card, extend) {
+  if (busy || !["playing", "tribute"].includes(game.phase)) return;
+  const id = card.dataset.card;
+  selectionHistory.remember(selected, declared);
+  preferences.selection();
+  if (extend && selectionAnchor) selectRange(card, id);
+  else if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  selectionAnchor = id;
+  declared = "";
+  renderSelection();
+}
+const PAGE_ACTIONS = {
+  ready: () => act("ready", { ready: !room.members[room.seat].ready }),
+  start: () => act("start"),
+  copy: () => copyInvite(),
+  "copy-spectator": () => copyInvite(true),
+  "stop-watching": () => {
     closeModal();
     resetPractice();
-  }
-  if (a === "leave") leaveConfirmation();
-  if (a === "another-room") {
+  },
+  leave: () => leaveConfirmation(),
+  "another-room": () => {
     net?.forget();
     resetPractice();
     showOnline();
+  },
+};
+const CLICK_TARGETS = [
+  ["#start-btn", () => act("start")],
+  ["#tutorial-btn", () => tutorial.open()],
+  ["#next-btn", () => act("next")],
+  [
+    "[data-add-bot]",
+    (el) =>
+      act("add-bot", {
+        seat: Number(el.dataset.addBot),
+        level: $("bot-level")?.value || botLevel || preferences.difficulty,
+      }),
+  ],
+  [
+    "[data-remove-bot]",
+    (el) => act("remove-bot", { seat: Number(el.dataset.removeBot) }),
+  ],
+  ["[data-seat]", (el) => act("seat", { seat: Number(el.dataset.seat) })],
+  ["[data-action]", (el) => PAGE_ACTIONS[el.dataset.action]?.()],
+];
+document.addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-remove-card]");
+  if (chip && !busy) return removeChip(chip);
+  const card = e.target.closest("[data-card]");
+  if (card) return pickCard(card, e.shiftKey);
+  for (const [selector, handle] of CLICK_TARGETS) {
+    const target = e.target.closest(selector);
+    if (target) handle(target);
   }
 });
 $("play-btn").onclick = () =>
@@ -1142,7 +1291,6 @@ $("hint-btn").onclick = () => {
 };
 $("rules-btn").onclick = () =>
   showRules({
-    game,
     speed,
     setSpeed,
     showModal: modal,
@@ -1169,17 +1317,22 @@ $("practice-mode").onclick = () => {
 $("room-btn").onclick = showRoomDetails;
 $("close-modal").onclick = closeModal;
 $("modal").addEventListener("close", schedule);
+const typingIn = (el) =>
+  el.isContentEditable || ["SELECT", "INPUT", "TEXTAREA"].includes(el.tagName);
+// Shortcuts stay out of the way of browser keys, dialogs and text fields.
+const shortcutsOff = (e) =>
+  e.ctrlKey ||
+  e.metaKey ||
+  e.altKey ||
+  e.repeat ||
+  $("modal").open ||
+  typingIn(document.activeElement);
+const SHORTCUT_BUTTONS = new Map([
+  ["h", "hint-btn"],
+  ["p", "pass-btn"],
+]);
 document.addEventListener("keydown", (e) => {
-  if (
-    e.ctrlKey ||
-    e.metaKey ||
-    e.altKey ||
-    e.repeat ||
-    $("modal").open ||
-    document.activeElement.isContentEditable ||
-    ["SELECT", "INPUT", "TEXTAREA"].includes(document.activeElement.tagName)
-  )
-    return;
+  if (shortcutsOff(e)) return;
   if (
     e.key === "Enter" &&
     document.activeElement.tagName !== "BUTTON" &&
@@ -1188,13 +1341,10 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     $("play-btn").click();
   }
-  if (e.key.toLowerCase() === "h" && !$("hint-btn").disabled)
-    $("hint-btn").click();
-  if (e.key.toLowerCase() === "p" && !$("pass-btn").disabled)
-    $("pass-btn").click();
-  if (e.key === "Escape") {
-    $("clear-btn").click();
-  }
+  const shortcut =
+    preferences.shortcuts && SHORTCUT_BUTTONS.get(e.key.toLowerCase());
+  if (shortcut && !$(shortcut).disabled) $(shortcut).click();
+  if (e.key === "Escape") $("clear-btn").click();
 });
 const context = document.modelContext;
 if (context?.registerTool) {
@@ -1266,7 +1416,7 @@ const emotes = createEmotes({
     await net.action("emote", { emote: id });
     return false;
   },
-  onError: toast,
+  onError: showError,
 });
 const playedHistory = createPlayedHistory({
   getGame: () => game,
@@ -1276,35 +1426,46 @@ const playedHistory = createPlayedHistory({
   showModal: modal,
 });
 $("played-btn").onclick = playedHistory.open;
+const CARD_KEYS = {
+  Home: () => 0,
+  End: (index, count) => count - 1,
+  ArrowLeft: (index) => Math.max(0, index - 1),
+  ArrowRight: (index, count) => Math.min(count - 1, index + 1),
+};
 $("hand")
   .closest(".hand-panel")
   .addEventListener("keydown", (event) => {
-    if (
-      !event.target.matches("[data-card]") ||
-      !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
-    )
-      return;
+    const move = Object.hasOwn(CARD_KEYS, event.key) && CARD_KEYS[event.key];
+    if (!move || !event.target.matches("[data-card]")) return;
     const cards = [
-        ...event.target
-          .closest("#hand, #grouped-cards")
-          .querySelectorAll("[data-card]"),
-      ],
-      index = cards.indexOf(event.target);
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? cards.length - 1
-          : Math.max(
-              0,
-              Math.min(
-                cards.length - 1,
-                index + (event.key === "ArrowRight" ? 1 : -1),
-              ),
-            );
+      ...event.target
+        .closest("#hand, #grouped-cards")
+        .querySelectorAll("[data-card]"),
+    ];
     event.preventDefault();
-    cards[next]?.focus({ preventScroll: true });
+    cards[move(cards.indexOf(event.target), cards.length)]?.focus({
+      preventScroll: true,
+    });
   });
+// The loose hand and the grouped cards are each one stop in the Tab order.
+// Tab returns to the card used last; the arrow keys move between cards.
+let rovingCardId = null;
+function setCardTabStops() {
+  for (const list of document.querySelectorAll("#hand, #grouped-cards")) {
+    const cards = [...list.querySelectorAll("[data-card]")];
+    const current =
+      cards.find((card) => card.dataset.card === rovingCardId) || cards[0];
+    for (const card of cards) card.tabIndex = card === current ? 0 : -1;
+  }
+}
+document.addEventListener("focusin", (event) => {
+  const card = event.target.closest?.(
+    "#hand [data-card], #grouped-cards [data-card]",
+  );
+  if (!card) return;
+  rovingCardId = card.dataset.card;
+  setCardTabStops();
+});
 $("pause-btn").onclick = () => {
   paused = !paused;
   render();
@@ -1319,8 +1480,10 @@ $("recover-btn").onclick = () => {
   } else leaveConfirmation();
 };
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) clearTimeout(timer);
-  else schedule();
+  if (document.hidden) return clearTimeout(timer);
+  schedule();
+  // Hidden tabs check the room rarely; catch up as soon as you look again.
+  if (mode === "online") net?.reconnect();
 });
 const grouping = createHandGrouping({
   getGame: () => game,
@@ -1366,15 +1529,13 @@ const turnClock = createTurnClock({
   showModal: modal,
   send: (payload) => net.action("turn-clock", payload),
   expire: () => {
-    if (busy) return;
+    if (busy || !yourClockedMove()) return;
     timeoutMove(game);
-    selected.clear();
-    selectionHistory.clear();
-    declared = "";
+    clearChoice();
     render();
     schedule();
   },
-  onError: (e) => toast(e.message),
+  onError: (e) => showError(e.message),
 });
 installLanguageToggle();
 const scoreboard = createScoreboard({
@@ -1402,7 +1563,7 @@ if (watchCode) {
       .watch(watchCode, watchKey)
       .catch((e) => {
         net.stop();
-        toast(e.message);
+        showError(e.message);
         modal("Spectator", `<p>${escape(e.message)}</p>`);
       });
   else modal("Spectator", "<p>Spectator link is invalid or expired.</p>");
@@ -1414,7 +1575,7 @@ if (watchCode) {
     })
     .catch((e) => {
       connection(false, e.message);
-      toast(e.message);
+      showError(e.message);
       if (invite) showOnline(invite);
     });
 } else if (invite) showOnline(invite);
