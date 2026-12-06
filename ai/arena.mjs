@@ -2,6 +2,7 @@
 // This is the measuring stick for tuning or training better AIs.
 //
 //   node ai/arena.mjs expert hard 400        # Team A = expert, Team B = hard, 400 hands
+//   node ai/arena.mjs neural hard 400        # the self-play network against Hard
 //
 // Seats 0 and 2 are Team A, seats 1 and 3 Team B. Every deal is replayed with the
 // teams swapped, so neither side benefits from luckier cards.
@@ -74,8 +75,17 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   const [a = "expert", b = "hard", n = "200"] = process.argv.slice(2);
+  // "neural" is the self-play network (dist/neural-ai.js), loaded on demand.
+  const level = async (name) => {
+    if (name !== "neural") return name;
+    const { chooseNeural, loadNeural } = await import("../dist/neural-ai.js");
+    const net = await loadNeural();
+    return function neural(g, p) {
+      return chooseNeural(net, g, p);
+    };
+  };
   const t = Date.now();
-  const r = match(a, b, Number(n));
+  const r = match(await level(a), await level(b), Number(n));
   console.log(
     `${a} vs ${b}: ${r.hands} hands, ${a} wins ${(r.winRate * 100).toFixed(1)}%, ` +
       `net levels/hand ${r.pointsPerHand >= 0 ? "+" : ""}${r.pointsPerHand.toFixed(2)} ` +

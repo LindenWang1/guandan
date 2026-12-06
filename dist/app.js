@@ -34,6 +34,7 @@ import { timeoutMove } from "./turn-clock.js";
 import { createTurnClock } from "./turn-clock-ui.js";
 import { cardHTML, isRedCard, withoutTabStops } from "./card-view.js";
 import { closeIcon, robotIcon } from "./icons.js";
+import { chooseNeural, loadNeural } from "./neural-ai.js";
 const $ = (id) => document.getElementById(id),
   escape = (s) =>
     String(s).replace(
@@ -263,6 +264,11 @@ const AI_LEVEL_NAMES = {
   expert: "Expert",
 };
 const aiLevelName = (level) => AI_LEVEL_NAMES[level] || "Medium";
+// Online AI seats run on the server, which has no Neural AI, so a practice
+// choice of Neural starts the room's picker at Hard instead.
+const roomBotLevel = () =>
+  botLevel ||
+  (AI_LEVEL_NAMES[preferences.difficulty] ? preferences.difficulty : "hard");
 const cardCount = (n) => `${n} card${n === 1 ? "" : "s"}`;
 let botLevel = null;
 function lobbySeatStatus(m, host) {
@@ -309,7 +315,7 @@ function renderLobby() {
           )
             .map(
               ([v, label]) =>
-                `<option value="${v}" ${(botLevel || preferences.difficulty) === v ? "selected" : ""}>${label}</option>`,
+                `<option value="${v}" ${roomBotLevel() === v ? "selected" : ""}>${label}</option>`,
             )
             .join("")}</select></div>`
         : ""
@@ -866,6 +872,41 @@ function renderActions() {
   renderSelectionPreview(legal);
   document.querySelector(".action-bar").dataset.state = feedback.state;
 }
+// The Neural AI's weights load on first use. Until they arrive no AI turn is
+// scheduled; if they cannot load, Hard plays in its place.
+let neuralNet = null,
+  neuralState = "idle";
+function neuralReady() {
+  if (
+    preferences.difficulty !== "neural" ||
+    neuralNet ||
+    neuralState === "failed"
+  )
+    return true;
+  if (neuralState === "idle") {
+    neuralState = "loading";
+    loadNeural().then(
+      (net) => {
+        neuralNet = net;
+        neuralState = "ready";
+        schedule();
+      },
+      () => {
+        neuralState = "failed";
+        toast("The Neural AI could not load, so Hard is playing instead.");
+        schedule();
+      },
+    );
+  }
+  return false;
+}
+function practiceMove(p) {
+  if (preferences.difficulty !== "neural")
+    return chooseAI(game, p, preferences.difficulty);
+  return neuralNet
+    ? chooseNeural(neuralNet, game, p)
+    : chooseAI(game, p, "hard");
+}
 function schedule() {
   clearTimeout(timer);
   if (
@@ -874,12 +915,13 @@ function schedule() {
     game.turn !== 0 &&
     !$("modal").open &&
     !paused &&
-    !document.hidden
+    !document.hidden &&
+    neuralReady()
   )
     timer = setTimeout(
       () => {
         const p = game.turn,
-          m = chooseAI(game, p, preferences.difficulty);
+          m = practiceMove(p);
         try {
           if (m)
             game.play(
@@ -1197,7 +1239,7 @@ const CLICK_TARGETS = [
     (el) =>
       act("add-bot", {
         seat: Number(el.dataset.addBot),
-        level: $("bot-level")?.value || botLevel || preferences.difficulty,
+        level: $("bot-level")?.value || roomBotLevel(),
       }),
   ],
   [
