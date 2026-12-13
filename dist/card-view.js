@@ -2,16 +2,27 @@
 // played-card history. Pure: everything it needs is passed in.
 
 import { rankName, wild } from "./engine.js";
+import { COURT_ART, JOKER_ART } from "./card-art.js";
 
 export const isRedCard = (c) => c.s === "♥" || c.s === "♦" || c.r === 16;
 
 // What is printed on the card: its face, the small suit, the large centre
-// mark and the corner suit. Jokers print the word JOKER, as real ones do.
-const JOKER_PRINT = { face: "★", suit: "JOKER", centre: "♛", corner: "" };
-const printOf = (c) =>
-  c.r >= 15
-    ? JOKER_PRINT
-    : { face: rankName(c.r), suit: c.s, centre: c.s, corner: c.s };
+// mark and the corner suit. Jokers print the word JOKER, as real ones do, with
+// a filled star on the big joker and an open one on the small, so the two
+// differ by more than colour. Court cards carry an emblem in a frame.
+const isCourt = (c) => c.r >= 11 && c.r <= 13;
+const jokerPrint = (c) => ({
+  face: c.r === 16 ? "★" : "☆",
+  suit: "JOKER",
+  centre: JOKER_ART,
+  corner: "",
+});
+function printOf(c) {
+  if (c.r >= 15) return jokerPrint(c);
+  const face = rankName(c.r);
+  const centre = isCourt(c) ? COURT_ART[c.r] : c.s;
+  return { face, suit: c.s, centre, corner: c.s };
+}
 
 // Selected, unavailable and received only show on cards you can pick.
 function cardClasses(
@@ -31,6 +42,7 @@ function cardClasses(
     isRedCard(c) && "red",
     isWild && "wild",
     c.r >= 15 && "joker",
+    isCourt(c) && "court",
     ...states,
   ]
     .filter(Boolean)

@@ -30,5 +30,5 @@ test("selection and tribute dimming only apply to interactive cards", () => {
     interactive: true,
     unavailable: true,
   });
-  assert.match(blocked, /class="card unavailable"/);
+  assert.match(blocked, /class="card court unavailable"/);
 });

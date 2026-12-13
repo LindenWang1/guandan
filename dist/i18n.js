@@ -68,8 +68,8 @@ export const messages = {
   Undo: "撤销",
   "Undo Selection": "撤销选牌",
   "Last Play": "上次出牌",
-  "Tip: Shift-click to select a range. Undo changes only your selection.":
-    "提示：按住 Shift 点击可选择连续的牌。撤销仅影响选牌。",
+  "Tip: Drag across cards to pick several, or Shift-click a range. Undo changes only your selection.":
+    "提示：在牌上拖动可一次选多张，按住 Shift 点击可选连续的牌。撤销仅影响选牌。",
 
   Settings: "设置",
   "Table Settings": "牌桌设置",
@@ -402,6 +402,7 @@ export const messages = {
   "Play Again": "再来一场",
   "Deal Next Hand": "发下一局",
   "Deal Next Hand ↗": "发下一局 ↗",
+  "See Results ↗": "查看结果 ↗",
   JOKER: "王",
   "Waiting for the host to deal.": "等待房主发牌。",
   "The failed Ace team returns to level 2.": "打 A 失败的队伍降回 2。",
@@ -689,6 +690,10 @@ const patterns = [
       `已连续 ${n}/3 次不出 · ${s.startsWith("Your") ? "搭档当前领先。" : "请压牌或选择不出。"}`,
   ],
   [/^(.+) has the lead\.$/, (_, name) => `由 ${name} 领出。`],
+  [
+    /^(.+) played the last cards of the hand\.$/,
+    (_, name) => `${name === "You" ? "你" : name} 打出了本局最后一手牌。`,
+  ],
   [
     /^Level Team: (Your Team|Opponents) · Level (.+)$/,
     (_, team, r) => `${team === "Your Team" ? "我方" : "对方"}打级 · 打 ${r}`,

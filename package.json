@@ -1,13 +1,13 @@
 {
   "name": "guandan",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "start": "node serve.mjs",
     "build": "node build.mjs",
-    "test": "node --test test.mjs multiplayer.test.mjs i18n.test.mjs hand-groups.test.mjs stats.test.mjs reliability.test.mjs play-feedback.test.mjs experience.test.mjs interaction.test.mjs expert-ai.test.mjs online-bots.test.mjs card-view.test.mjs tribute-markers.test.mjs hand-sort.test.mjs practice-options.test.mjs tutorial.test.mjs neural-ai.test.mjs",
+    "test": "node --test test.mjs multiplayer.test.mjs i18n.test.mjs hand-groups.test.mjs stats.test.mjs reliability.test.mjs play-feedback.test.mjs experience.test.mjs interaction.test.mjs expert-ai.test.mjs online-bots.test.mjs card-view.test.mjs tribute-markers.test.mjs hand-sort.test.mjs practice-options.test.mjs tutorial.test.mjs neural-ai.test.mjs table-reactions.test.mjs",
     "lint": "eslint .",
     "format": "prettier --write \"dist/*.{js,css,html}\" \"server/*.{js,mjs}\" \"*.mjs\" \"ai/*.mjs\"",
     "format:check": "prettier --check \"dist/*.{js,css,html}\" \"server/*.{js,mjs}\" \"*.mjs\" \"ai/*.mjs\"",

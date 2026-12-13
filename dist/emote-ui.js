@@ -4,20 +4,47 @@ import {
   EMOTE_COOLDOWN,
   validEmote,
 } from "./emotes.js";
+import { emoteIcon } from "./emote-icons.js";
+
+const emoteFace = (emote) =>
+  `<span class="emote-face" data-mood="${emote.mood}">${emoteIcon(emote.icon)}</span>`;
+const WHEEL_KEYS = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+function nextWheelIndex(key, current, count) {
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return (current + WHEEL_KEYS[key] + count) % count;
+}
+
+// The wheel opens above its button; near either edge of the window it slides
+// inward so every emote stays in view, and it still grows out of the button.
+const EDGE = 8;
+function placeWheel(wheel, toggle) {
+  wheel.style.removeProperty("translate");
+  const r = wheel.getBoundingClientRect();
+  const shift =
+    Math.max(0, EDGE - r.left) - Math.max(0, r.right - (innerWidth - EDGE));
+  if (shift) wheel.style.translate = `${shift}px 0`;
+  const button = toggle.getBoundingClientRect();
+  const originX = button.left + button.width / 2 - (r.left + shift);
+  wheel.style.transformOrigin = `${originX}px calc(100% + ${button.height / 2 + 10}px)`;
+}
 
 export function createEmotes({ send, onError }) {
   const host = document.createElement("div");
   host.className = "emote-control";
-  host.innerHTML = `<button type="button" class="quiet" id="emote-toggle" aria-expanded="false" aria-controls="emote-wheel"><span aria-hidden="true">☺</span> <span>Emotes</span></button><div id="emote-wheel" class="emote-wheel" role="group" aria-label="Choose an Expression" hidden>${Object.entries(
+  host.innerHTML = `<button type="button" class="quiet" id="emote-toggle" aria-expanded="false" aria-controls="emote-wheel">${emoteIcon("Smiley")}<span>Emotes</span></button><div id="emote-wheel" class="emote-wheel" role="group" aria-label="Choose an Expression" style="--slots: ${Object.keys(EMOTES).length}" hidden>${Object.entries(
     EMOTES,
   )
     .map(
-      ([id, emote]) =>
-        `<button type="button" data-emote="${id}"><span aria-hidden="true">${emote.emoji}</span><small>${emote.label}</small></button>`,
+      ([id, emote], slot) =>
+        `<button type="button" data-emote="${id}" style="--slot: ${slot}">${emoteFace(emote)}<small>${emote.label}</small></button>`,
     )
-    .join(
-      "",
-    )}<span class="emote-wheel-center" aria-hidden="true">✦</span></div>`;
+    .join("")}</div>`;
   document.querySelector(".hand-tools").prepend(host);
   const toggle = host.querySelector("#emote-toggle");
   const wheel = host.querySelector("#emote-wheel");
@@ -40,7 +67,7 @@ export function createEmotes({ send, onError }) {
     const bubble = document.createElement("span");
     bubble.className = "emote-bubble";
     bubble.setAttribute("role", "status");
-    bubble.innerHTML = `<span aria-hidden="true">${EMOTES[id].emoji}</span><small>${EMOTES[id].label}</small>`;
+    bubble.innerHTML = `${emoteFace(EMOTES[id])}<small>${EMOTES[id].label}</small>`;
     player.append(bubble);
     timers.set(
       seat,
@@ -50,6 +77,7 @@ export function createEmotes({ send, onError }) {
   toggle.onclick = () => {
     if (!wheel.hidden) return close();
     wheel.hidden = false;
+    placeWheel(wheel, toggle);
     toggle.setAttribute("aria-expanded", "true");
     wheel.querySelector("button").focus();
   };
@@ -58,32 +86,16 @@ export function createEmotes({ send, onError }) {
       event.stopPropagation();
       close(true);
     }
-    if (
-      !wheel.hidden &&
-      [
-        "ArrowRight",
-        "ArrowDown",
-        "ArrowLeft",
-        "ArrowUp",
-        "Home",
-        "End",
-      ].includes(event.key)
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      const buttons = [...wheel.querySelectorAll("button")];
-      const current = buttons.indexOf(document.activeElement);
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? buttons.length - 1
-            : (current +
-                (["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1) +
-                buttons.length) %
-              buttons.length;
-      buttons[next].focus();
-    }
+    const movesFocus =
+      event.key === "Home" ||
+      event.key === "End" ||
+      Object.hasOwn(WHEEL_KEYS, event.key);
+    if (wheel.hidden || !movesFocus) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const buttons = [...wheel.querySelectorAll("button")];
+    const current = buttons.indexOf(document.activeElement);
+    buttons[nextWheelIndex(event.key, current, buttons.length)].focus();
   });
   document.addEventListener("click", (event) => {
     if (!host.contains(event.target)) close();
@@ -119,6 +131,8 @@ export function createEmotes({ send, onError }) {
     }
   });
   return {
+    // An AI seat in practice reacts to the table the same way a person would.
+    react: (seat, id) => show(seat, id),
     sync(room, practiceId) {
       const next = room
         ? `${room.code}:${room.seat}`

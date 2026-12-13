@@ -271,52 +271,6 @@ html[data-back="stars"] .card-back {
 .spectating #grouped-cards {
   display: none !important;
 }
-.emote-control .emote-wheel {
-  width: 284px;
-  height: 284px;
-}
-.emote-control .emote-wheel button {
-  width: 66px;
-  height: 66px;
-  inset: auto;
-  border-radius: 20px;
-}
-.emote-control .emote-wheel button:nth-child(1) {
-  top: 6px;
-  left: 108px;
-}
-.emote-control .emote-wheel button:nth-child(2) {
-  top: 37px;
-  right: 37px;
-}
-.emote-control .emote-wheel button:nth-child(3) {
-  top: 108px;
-  right: 6px;
-}
-.emote-control .emote-wheel button:nth-child(4) {
-  bottom: 37px;
-  right: 37px;
-}
-.emote-control .emote-wheel button:nth-child(5) {
-  bottom: 6px;
-  left: 108px;
-}
-.emote-control .emote-wheel button:nth-child(6) {
-  bottom: 37px;
-  left: 37px;
-}
-.emote-control .emote-wheel button:nth-child(7) {
-  top: 108px;
-  left: 6px;
-}
-.emote-control .emote-wheel button:nth-child(8) {
-  top: 37px;
-  left: 37px;
-}
-.emote-control .emote-wheel-center {
-  top: 132px;
-  left: 134px;
-}
 @media (max-width: 600px) {
   .settings-grid {
     grid-template-columns: 1fr;
@@ -325,13 +279,6 @@ html[data-back="stars"] .card-back {
   .seat-back {
     width: 16px;
     height: 24px;
-  }
-  .emote-control .emote-wheel {
-    position: fixed;
-    left: 50%;
-    right: auto;
-    bottom: 80px;
-    transform: translateX(-50%);
   }
 }
 /* Rounded surfaces draw their edge as a ring (box-shadow) in --edge rather
@@ -353,6 +300,12 @@ html[data-back="stars"] .card-back {
   --panel-raised: #345a45;
   --red: #b42f48;
   --text-badge: 11px;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --mood-warm: #f3cf7f;
+  --mood-calm: #9fd3a6;
+  --mood-bright: #f6b56b;
+  --mood-hot: #f28b7c;
   --gold-04: color-mix(in srgb, var(--gold) 4%, transparent);
   --gold-08: color-mix(in srgb, var(--gold) 8%, transparent);
   --gold-12: color-mix(in srgb, var(--gold) 12%, transparent);
@@ -882,22 +835,6 @@ main {
       0 0 0 8px transparent;
   }
 }
-/* New deal: cards drop into the hand one after another. "backwards" fill keeps
-   the start pose during the delay without overriding .selected afterwards. */
-#hand.dealing .card {
-  animation: deal-in 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
-  animation-delay: calc(var(--deal-i, 0) * 28ms);
-}
-@keyframes deal-in {
-  from {
-    opacity: 0;
-    transform: translateY(-70px) rotate(-10deg) scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 .hand-panel {
   margin-top: 34px;
   border: 1px solid transparent;
@@ -946,124 +883,6 @@ main {
 .emote-control {
   position: relative;
 }
-.emote-control .quiet span {
-  display: inline;
-}
-.emote-wheel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  width: 210px;
-  height: 210px;
-  z-index: 12;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  --edge: var(--gold-50);
-  background: radial-gradient(circle, var(--panel-raised), var(--panel) 75%);
-  box-shadow:
-    0 0 0 1px var(--edge),
-    0 12px 40px #0008,
-    inset 0 0 0 5px var(--gold-04);
-}
-.emote-wheel button {
-  position: absolute;
-  width: 72px;
-  height: 72px;
-  padding: 4px;
-  border-radius: 22px;
-  display: grid;
-  place-content: center;
-  gap: 2px;
-}
-.emote-wheel button > span {
-  font-size: 30px;
-  line-height: 1.2;
-}
-.emote-wheel button small {
-  font-size: var(--text-badge);
-}
-.emote-wheel button:nth-child(1) {
-  top: 5px;
-  left: 68px;
-}
-.emote-wheel button:nth-child(2) {
-  top: 68px;
-  right: 5px;
-}
-.emote-wheel button:nth-child(3) {
-  bottom: 5px;
-  left: 68px;
-}
-.emote-wheel button:nth-child(4) {
-  top: 68px;
-  left: 5px;
-}
-.emote-wheel-center {
-  position: absolute;
-  top: 94px;
-  left: 98px;
-  color: var(--gold);
-  pointer-events: none;
-}
-.emote-bubble {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 8px 12px;
-  border-radius: 16px;
-  border: 1px solid transparent;
-  --edge: var(--gold-50);
-  background: color-mix(in srgb, var(--panel) 98%, transparent);
-  box-shadow:
-    0 0 0 1px var(--edge),
-    0 5px 20px #0005;
-  pointer-events: none;
-  z-index: 4;
-  animation: emote-arrive 180ms ease-out;
-}
-.emote-bubble > span {
-  font-size: 32px;
-  line-height: 1.2;
-}
-.player .emote-bubble small {
-  font-size: var(--text-badge);
-  color: var(--gold);
-  white-space: nowrap;
-}
-.north .emote-bubble {
-  bottom: auto;
-  top: calc(100% + 8px);
-  left: -38px;
-}
-@keyframes emote-arrive {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 5px) scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
-  }
-}
-@media (max-width: 540px) {
-  .emote-wheel {
-    left: 0;
-    right: auto;
-  }
-  .emote-bubble {
-    padding: 6px 8px;
-  }
-  .emote-bubble > span {
-    font-size: 26px;
-  }
-  .north .emote-bubble {
-    left: -24px;
-  }
-}
 .hand-tools .quiet {
   font-size: 12px;
   white-space: nowrap;
@@ -1101,16 +920,19 @@ main {
   min-height: 0;
   height: 94px;
   border: 1px solid transparent;
-  --edge: #c5cdbb;
+  --edge: #c9c3ad;
+  --paper: linear-gradient(165deg, #fffdf7 0%, #f6f1e4 55%, #ece5d2 100%);
   border-radius: 7px;
   padding: 7px;
-  background: linear-gradient(145deg, #fffef8, #eae9df);
-  color: #183a32;
+  background: var(--paper);
+  color: #1b2e33;
   box-shadow:
     0 0 0 1px var(--edge),
-    inset 0 0 0 2px #fff9,
-    0 2px 0 #bbbda7,
-    0 4px 8px #001c1855;
+    inset 0 0 0 2px #fffdf7,
+    inset 0 0 0 2.5px #d8ceb366,
+    0 1px 0 #a9a38c,
+    0 3px 6px #001c1840,
+    0 10px 18px -8px #001c1880;
   font:
     700 21px/1 Georgia,
     serif;
@@ -1131,10 +953,15 @@ main {
 .card.red {
   color: var(--red);
 }
-button.card:hover:not(:disabled) {
-  background: #fffbed;
-  --edge: var(--gold);
-  transform: translateY(-3px);
+@media (hover: hover) {
+  button.card:hover:not(:disabled) {
+    --edge: var(--gold);
+    transform: translateY(-4px);
+  }
+}
+.card.wild {
+  --edge: #c79a3c;
+  --paper: linear-gradient(165deg, #fff9e6 0%, #f8e7b8 60%, #eed38f 100%);
 }
 .card.selected {
   transform: translateY(-6px) !important;
@@ -1143,6 +970,27 @@ button.card:hover:not(:disabled) {
     0 0 0 3px #efcf86,
     0 8px 12px #0004;
   background: #fff1c8;
+}
+.card .card-art {
+  display: block;
+  width: 1.15em;
+  height: 1.15em;
+}
+.card.court .large-suit {
+  display: grid;
+  place-items: center;
+  padding: 0.12em;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+  opacity: 1;
+}
+.card.joker .large-suit {
+  opacity: 1;
+}
+.card.joker .card-art {
+  width: 1.3em;
+  height: 1.3em;
 }
 .card.selected:before {
   content: "✓";
@@ -1176,6 +1024,8 @@ button.card:hover:not(:disabled) {
   opacity: 1;
 }
 .played-cards {
+  position: relative;
+  isolation: isolate;
   display: flex;
   justify-content: center;
   max-width: 100%;
@@ -1360,16 +1210,10 @@ button.card:hover:not(:disabled) {
 }
 .card {
   transition:
-    transform 140ms ease,
-    box-shadow 140ms ease,
-    background 140ms ease;
-}
-@media (hover: none) {
-  button.card:hover:not(:disabled):not(.selected) {
-    transform: none;
-    background: linear-gradient(145deg, #fffef8, #eae9df);
-    --edge: #c5cdbb;
-  }
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    background 160ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
 }
 .actions {
   display: flex;
@@ -4601,11 +4445,6 @@ button.card.unavailable:hover:not(:disabled) {
 .hand-scroll .hand.stacked .rank-stack > .card:hover {
   transform: none !important;
 }
-/* A wild card's W badge is covered in a stack, so the whole face is tinted. */
-.hand-scroll .hand.stacked .rank-stack > .card.wild:not(.selected) {
-  background: linear-gradient(145deg, #fff3cf, #f1dfa8);
-  --edge: #d2b46a;
-}
 .hand-scroll .hand.stacked .rank-stack > .card > .suit {
   margin-top: 0;
   font-size: 14px;
@@ -4802,4 +4641,258 @@ button.card.unavailable:hover:not(:disabled) {
     bottom: 0;
     transform: none;
   }
+}
+
+/* Emotes: one wheel, laid out by slot so any number of emotes sits evenly on
+   the ring, and a seat bubble that pops from the player who sent it. */
+.emote-control #emote-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Narrow screens hide the words in quiet buttons; this one keeps its label. */
+.emote-control #emote-toggle > span {
+  display: inline;
+}
+.emote-control #emote-toggle .emote-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--mood-warm);
+}
+.emote-wheel {
+  --wheel: 276px;
+  --ring: 99px;
+  --button: 68px;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: var(--wheel);
+  height: var(--wheel);
+  z-index: 12;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(circle, transparent 30%, #0003 31%, transparent 32%),
+    radial-gradient(circle at 50% 35%, var(--panel-raised), var(--panel) 72%);
+  box-shadow:
+    0 0 0 1px var(--gold-40),
+    0 18px 48px #000a,
+    inset 0 0 0 6px var(--gold-04);
+  animation: wheel-open 200ms var(--ease-out);
+}
+.emote-wheel button {
+  --angle: calc(var(--slot) / var(--slots) * 360deg - 90deg);
+  position: absolute;
+  left: calc(50% + cos(var(--angle)) * var(--ring) - var(--button) / 2);
+  top: calc(50% + sin(var(--angle)) * var(--ring) - var(--button) / 2);
+  width: var(--button);
+  height: var(--button);
+  min-height: 0;
+  padding: 4px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  background: #ffffff08;
+  -webkit-tap-highlight-color: transparent;
+}
+.emote-wheel button small {
+  font-size: var(--text-badge);
+  line-height: 1.1;
+  color: var(--muted);
+}
+.emote-wheel button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+@media (hover: hover) {
+  .emote-wheel button:hover:not(:disabled) {
+    background: #ffffff16;
+  }
+  .emote-wheel button:hover small {
+    color: var(--ink);
+  }
+}
+.emote-face {
+  display: grid;
+  place-items: center;
+  color: var(--mood-warm);
+}
+.emote-face[data-mood="calm"] {
+  color: var(--mood-calm);
+}
+.emote-face[data-mood="bright"] {
+  color: var(--mood-bright);
+}
+.emote-face[data-mood="hot"] {
+  color: var(--mood-hot);
+}
+.emote-face .emote-icon {
+  width: 30px;
+  height: 30px;
+}
+.emote-bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px 12px 7px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  box-shadow:
+    0 0 0 1px var(--gold-40),
+    0 8px 24px #0006;
+  pointer-events: none;
+  z-index: 6;
+  transform-origin: 50% 100%;
+  animation: emote-pop 320ms var(--ease-settle);
+}
+.emote-bubble .emote-icon {
+  width: 34px;
+  height: 34px;
+}
+.player .emote-bubble small {
+  font-size: var(--text-badge);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.north .emote-bubble {
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform-origin: 50% 0;
+}
+.south .emote-bubble,
+.west .emote-bubble {
+  left: calc(100% + 8px);
+  bottom: 50%;
+  translate: 0 50%;
+  transform-origin: 0 50%;
+}
+.east .emote-bubble {
+  left: auto;
+  right: calc(100% + 8px);
+  bottom: 50%;
+  translate: 0 50%;
+  transform-origin: 100% 50%;
+}
+@keyframes wheel-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes emote-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@media (max-width: 600px) {
+  .emote-wheel {
+    --wheel: 252px;
+    --ring: 88px;
+    --button: 62px;
+    position: fixed;
+    left: 50%;
+    right: auto;
+    bottom: 96px;
+    translate: -50% 0;
+  }
+  .emote-bubble {
+    padding: 6px 9px;
+  }
+  .emote-bubble .emote-icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* The deal: a short deck sits in the middle of the table while card backs fly
+   to each seat (table-motion.js positions and moves them). */
+.deal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.deal-deck,
+.flying-back {
+  position: fixed;
+  margin: -21px 0 0 -15px;
+}
+.deal-deck {
+  animation: deck-fade 1.4s var(--ease-out) forwards;
+}
+.deal-deck .card-back {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 2px #e5d7ad,
+    0 2px 6px #0006;
+}
+.deal-deck .card-back:nth-child(2) {
+  translate: -1px -2px;
+}
+.deal-deck .card-back:nth-child(3) {
+  translate: -2px -4px;
+}
+.flying-back {
+  box-shadow:
+    inset 0 0 0 2px #e5d7ad,
+    0 6px 14px #0007;
+}
+@keyframes deck-fade {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+/* Sweeping sideways across cards selects them (card-swipe.js); vertical
+   drags still scroll the page. */
+.hand .card {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+/* In the overlapped hand only a strip of each card shows, so a court card's
+   emblem sits where the other cards show their pip, without its frame. */
+.hand .card.court:not(:last-child) .large-suit {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.hand .card.court:not(:last-child) .card-art {
+  width: 0.8em;
+  height: 0.8em;
+}
+
+.bomb-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 48%,
+    var(--gold-50) 58%,
+    var(--gold) 62%,
+    var(--gold-28) 66%,
+    transparent 72%
+  );
+  pointer-events: none;
+  z-index: -1;
 }
