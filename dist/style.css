@@ -1537,6 +1537,53 @@ dialog button:hover:not(:disabled) {
 dialog .muted {
   color: #5b705f;
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.card-counter {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #23453222;
+}
+.counter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.counter-cell {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  border-radius: 8px;
+  background: #2e543c14;
+  font-variant-numeric: tabular-nums;
+}
+.counter-cell[data-level="true"] {
+  box-shadow: inset 0 0 0 2px #b8862b;
+}
+.counter-cell[data-gone="true"] {
+  opacity: 0.4;
+}
+.counter-rank {
+  font-size: 12px;
+  color: #5b705f;
+}
+.counter-left {
+  font-size: 18px;
+  font-weight: 700;
+}
+.counter-wilds {
+  margin-top: 10px;
+}
 .history-filters {
   display: flex;
   gap: 6px;

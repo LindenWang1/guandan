@@ -181,9 +181,16 @@ export const messages = {
   "Choose an available emote.": "请选择可用的表情。",
   "Wait a moment before sending another emote.": "请稍等片刻再发送表情。",
   "Played Cards": "已出的牌",
-  "Cards played this hand, newest first.": "本局已出的牌，最近出牌显示在前。",
   "Filter played cards": "筛选出牌记录",
   Everyone: "全部玩家",
+  "Still Out": "记牌器",
+  SJ: "小王",
+  BJ: "大王",
+  "Cards you haven't seen yet: not in your hand and not played. The level rank sits just below the jokers.":
+    "还没见到的牌：不在你手里，也还没打出。级牌排在大小王之下。",
+  "Wild hearts still out:": "未出现的逢人配：",
+  "Played This Hand": "本局出牌",
+  "Newest first.": "最近出牌显示在前。",
   "No cards played yet.": "暂无出牌记录。",
   "Declared:": "声明：",
   Organize: "整理",
@@ -655,6 +662,10 @@ const patterns = [
             `${ordinal(["1st", "2nd", "3rd", "4th"][i])} ${name === "You" ? "你" : name}`,
         )
         .join(" · "),
+  ],
+  [
+    /^(.+): (\d+) left$/,
+    (_, name, n) => `${messages[name] || name}：剩 ${n} 张`,
   ],
   [/^Play (\d+) cards?$/, (_, n) => `出 ${n} 张牌`],
   [/^(\d+) selected$/, (_, n) => `已选 ${n} 张`],

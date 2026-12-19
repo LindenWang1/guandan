@@ -1,4 +1,5 @@
 import { label, rankName, wild } from "./engine.js";
+import { cardCounterHTML } from "./card-counter.js";
 
 export function createPlayedHistory({
   getGame,
@@ -17,6 +18,8 @@ export function createPlayedHistory({
     const next = JSON.stringify([g.round, events.length, filter]);
     if (next === signature) return;
     signature = next;
+    const counter = document.getElementById("card-counter-slot");
+    if (counter) counter.innerHTML = cardCounterHTML(g);
     const shown = events.filter(
       (e) => filter === "all" || e.player === Number(filter),
     );
@@ -36,7 +39,7 @@ export function createPlayedHistory({
     signature = "";
     showModal(
       "Played Cards",
-      `<p>Cards played this hand, newest first.</p><div class="history-filters" aria-label="Filter played cards"><button data-history-filter="all" aria-pressed="true">Everyone</button>${[0, 1, 2, 3].map((p) => `<button data-history-filter="${p}" aria-pressed="false" ${p ? 'translate="no"' : ""}>${escape(playerName(p))}</button>`).join("")}</div><div id="played-history"></div>`,
+      `<div id="card-counter-slot"></div><h3>Played This Hand</h3><p>Newest first.</p><div class="history-filters" aria-label="Filter played cards"><button data-history-filter="all" aria-pressed="true">Everyone</button>${[0, 1, 2, 3].map((p) => `<button data-history-filter="${p}" aria-pressed="false" ${p ? 'translate="no"' : ""}>${escape(playerName(p))}</button>`).join("")}</div><div id="played-history"></div>`,
     );
     refresh();
   }
