@@ -68,8 +68,8 @@ of hearts is wild. The full rules are in the game under **How to Play**.
   cards by rank (竖排理牌); or let Auto-Group (一键理牌) set aside bombs, straight flushes
   and runs. Find Bomb and Find Straight Flush pick them out one tap at a time.
 - **Built for the Table.** English/Chinese toggle per player, tribute tags beside each
-  seat, a card counter (记牌器) showing which ranks are still out, hints, keyboard shortcuts, sound cues, three table themes, a dealing animation,
-  and place medals. The table and a full hand fit on one laptop screen.
+  seat, a card counter (记牌器) showing which ranks are still out, hints, keyboard
+  shortcuts, sound cues, three table themes, a dealing animation, and place medals. The table and a full hand fit on one laptop screen.
   Reduced-motion settings are respected.
 
 ![Online lobby with AI players in open seats](docs/screenshots/v3-online-lobby-ai.png)
