@@ -46,7 +46,11 @@ of hearts is wild. The full rules are in the game under **How to Play**.
 
 - **AI Practice.** You plus three AI players, entirely in the browser. Saves progress,
   pauses when the tab is hidden, and keeps statistics. Choose the AI pace (2 seconds a
-  move by default) and, if you like, turn on Take Back to undo your last move.
+  move by default), give your partner a different level from the opponents and, if you
+  like, turn on Take Back to undo your last move.
+- **Daily Deal.** One hand a day dealt from the date, so everyone gets the same cards
+  against three Expert players, the way duplicate deals work in tournament play. Your
+  first finish of the day counts, and Copy Result shares it.
 - **Learn to Play.** A nine-lesson interactive tutorial with real cards: combinations,
   beating the table, runs, wild cards, bombs, tribute and levels, checked by the same
   rules engine the game uses.
@@ -64,7 +68,7 @@ of hearts is wild. The full rules are in the game under **How to Play**.
   cards by rank (竖排理牌); or let Auto-Group (一键理牌) set aside bombs, straight flushes
   and runs. Find Bomb and Find Straight Flush pick them out one tap at a time.
 - **Built for the Table.** English/Chinese toggle per player, tribute tags beside each
-  seat, hints, keyboard shortcuts, sound cues, three table themes, a dealing animation,
+  seat, a card counter (记牌器) showing which ranks are still out, hints, keyboard shortcuts, sound cues, three table themes, a dealing animation,
   and place medals. The table and a full hand fit on one laptop screen.
   Reduced-motion settings are respected.
 

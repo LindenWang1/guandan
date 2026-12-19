@@ -1,5 +1,6 @@
 import { Game, deck } from "./engine.js";
 import { readScorebook } from "./scorebook.js";
+import { isDailyKey } from "./daily-deal.js";
 
 const KEY = "guandan-practice-v3";
 const validCards = new Map(deck().map((c) => [c.id, c]));
@@ -94,6 +95,7 @@ function gameFrom(state) {
   g.lastActualMove = state.lastActualMove || null;
   g.scorebook = readScorebook(state.scorebook);
   g.__statsRecorded = state.__statsRecorded === true;
+  g.daily = isDailyKey(state.daily) ? state.daily : null;
   g.practiceId =
     typeof state.practiceId === "string"
       ? state.practiceId

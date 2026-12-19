@@ -288,6 +288,8 @@ export class Game {
     // { kind: "pay" | "return", from, to, card } or { kind: "resist", from }.
     this.tributes = [];
     this.finishMoves = [null, null, null, null];
+    // The date of a Daily Deal ("2026-12-18"), or null for ordinary practice.
+    this.daily = null;
   }
   log(message) {
     if (this.history.length >= 500) this.history.shift();

@@ -25,6 +25,7 @@ export const clientFiles = [
   "practice-session.js",
   "played-history.js",
   "card-counter.js",
+  "daily-deal.js",
   "emotes.js",
   "emote-ui.js",
   "emote-icons.js",

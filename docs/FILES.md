@@ -1,4 +1,4 @@
-# File Guide (Version 3.7)
+# File Guide (Version 3.8)
 
 ## Website (`dist/`)
 
@@ -23,6 +23,7 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 | `practice-session.js`, `stats.js` | Saving practice games on the device; win statistics |
 | `played-history.js` | Played Cards review with player filters |
 | `card-counter.js` | The card counter at the top of Played Cards: how many of each rank, and of the wild hearts, you have not seen yet |
+| `daily-deal.js` | The Daily Deal: a hand dealt from the date, the same for everyone, against Expert; keeps your first finish each day |
 | `hand-groups.js`, `hand-group-ui.js` | Private card grouping and the Organize tools |
 | `hand-sort.js` | Sort orders, Stack by Rank, the bomb and straight-flush finders, Auto-Group |
 | `take-back.js` | Take Back in AI Practice: snapshots before your moves in the current hand |
@@ -62,12 +63,13 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 (`tribute-markers.test.mjs`), hand sorting and Auto-Group (`hand-sort.test.mjs`), Take
 Back and AI pace (`practice-options.test.mjs`), the tutorial (`tutorial.test.mjs`), and
 the Neural AI (`neural-ai.test.mjs`), and the AI players' emote reactions
-(`table-reactions.test.mjs`), and the card counter (`card-counter.test.mjs`).
+(`table-reactions.test.mjs`), the card counter (`card-counter.test.mjs`) and the Daily Deal
+(`daily-deal.test.mjs`).
 
 ## Docs
 
 - `DEPLOY.md`: running locally and deploying to Cloudflare.
-- `UPDATE-v3.7.md`: the latest changes. `UPDATE-v3.6.md`, `UPDATE-v3.5.1.md`, `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
+- `UPDATE-v3.8.md`: the latest changes. `UPDATE-v3.7.md`, `UPDATE-v3.6.md`, `UPDATE-v3.5.1.md`, `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
 - `screenshots/`: images used by the README and the earlier reviews.
 
 ## Not Committed

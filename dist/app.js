@@ -45,6 +45,16 @@ import { installCardSwipe } from "./card-swipe.js";
 import { dealReaction, reactionTo, REACTION_DELAY } from "./table-reactions.js";
 import { closeIcon, robotIcon } from "./icons.js";
 import { chooseNeural, loadNeural } from "./neural-ai.js";
+import {
+  DAILY_AI_LEVEL,
+  dailyKey,
+  dailyOutcome,
+  dailyRecord,
+  levelsText,
+  placeName,
+  seededRandom,
+  shareText,
+} from "./daily-deal.js";
 const $ = (id) => document.getElementById(id),
   escape = (s) =>
     String(s).replace(
@@ -579,6 +589,7 @@ function showResults() {
 }
 function renderResult(center) {
   const result = game.result;
+  if (game.daily) return renderDailyResult(center, result);
   recordPracticeMatch(result);
   center.innerHTML = `<p class="played-by">${result.gameWon ? "Match Complete" : "Hand Complete"}</p><p class="table-title">${winnerLine(result)}</p><p class="table-subtitle">${resultSubtitle(result)}</p>${levelSummary(result)}${nextHandHTML(result)}`;
   $("last-action").textContent = finishingOrder(result);
@@ -642,7 +653,7 @@ function renderPlayingCenter(center) {
 }
 function renderWelcome(center) {
   center.innerHTML =
-    '<div class="watermark">掼蛋</div><p class="table-title">A good hand. A better partnership.</p><p class="table-subtitle">Climb together from 2 to Ace.</p><div class="start-actions"><button class="gold-btn" id="start-btn">Deal a Practice Hand ↗</button><button id="tutorial-btn" class="quiet">Learn to Play</button></div>';
+    '<div class="watermark">掼蛋</div><p class="table-title">A good hand. A better partnership.</p><p class="table-subtitle">Climb together from 2 to Ace.</p><div class="start-actions"><button class="gold-btn" id="start-btn">Deal a Practice Hand ↗</button><button id="daily-btn" class="quiet">Today\'s Deal</button><button id="tutorial-btn" class="quiet">Learn to Play</button></div>';
   $("last-action").textContent = "108 Cards · 4 Players · 2 Teams";
   status("Play with an AI partner, or choose Online 2v2 to invite friends.");
 }
@@ -974,7 +985,12 @@ function renderActions() {
 let neuralNet = null,
   neuralState = "idle";
 function neuralReady() {
-  if (!preferences.usesNeural || neuralNet || neuralState === "failed")
+  if (
+    game.daily ||
+    !preferences.usesNeural ||
+    neuralNet ||
+    neuralState === "failed"
+  )
     return true;
   if (neuralState === "idle") {
     neuralState = "loading";
@@ -994,7 +1010,7 @@ function neuralReady() {
   return false;
 }
 function practiceMove(p) {
-  const level = preferences.levelFor(p);
+  const level = game.daily ? DAILY_AI_LEVEL : preferences.levelFor(p);
   if (level !== "neural") return chooseAI(game, p, level);
   return neuralNet
     ? chooseNeural(neuralNet, game, p)
@@ -1065,6 +1081,7 @@ function practicePlay(p, ids, key) {
 // Practice deals continue the table record; after a finished match the next
 // deal starts a new match.
 function dealPractice() {
+  if (game.daily && game.phase !== "ready") return leaveDaily();
   if (game.phase === "game-over") {
     const scorebook = nextMatchScorebook(game.scorebook);
     game = new Game();
@@ -1087,7 +1104,10 @@ const PRACTICE_ACTIONS = {
 // Moves Take Back can undo.
 const UNDOABLE_ACTIONS = new Set(["play", "pass", "tribute"]);
 const takeBackCovers = (action) =>
-  mode === "practice" && preferences.takeBack && UNDOABLE_ACTIONS.has(action);
+  mode === "practice" &&
+  preferences.takeBack &&
+  !game.daily &&
+  UNDOABLE_ACTIONS.has(action);
 function clearChoice() {
   selected.clear();
   selectionHistory.clear();
@@ -1265,6 +1285,50 @@ function resetPractice() {
   render();
   schedule();
 }
+// The Daily Deal starts from the welcome table, where no practice match is in
+// progress, and Back to Practice returns to it.
+const dailyResults = dailyRecord(browserStorage());
+function startDaily() {
+  if (mode !== "practice" || game.phase !== "ready") return;
+  const key = dailyKey();
+  game = new Game({ random: seededRandom(key) });
+  game.daily = key;
+  act("start");
+}
+function leaveDaily() {
+  session.clear();
+  game = new Game();
+  clearChoice();
+  render();
+}
+const dailyURL = () => `${location.origin}${location.pathname}`;
+async function shareDaily() {
+  const outcome = dailyResults.get(game.daily);
+  if (!outcome) return;
+  const text = shareText(game.daily, outcome, dailyURL());
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Result copied. Paste it anywhere to share.");
+  } catch {
+    modal(
+      "Share Your Result",
+      `<p>Copy this:</p><textarea readonly rows="4" aria-label="Daily Deal result">${escape(text)}</textarea>`,
+    );
+  }
+}
+const sameOutcome = (a, b) =>
+  a.yourPlace === b.yourPlace && a.levels === b.levels;
+function dailyFirstTry(outcome, first) {
+  if (sameOutcome(first, outcome)) return "";
+  return `<p class="table-subtitle"><span>Your first try today counts:</span> <span>You finished ${placeName(first.yourPlace)}, your partner ${placeName(first.partnerPlace)}.</span></p>`;
+}
+function renderDailyResult(center, result) {
+  const outcome = dailyOutcome(result);
+  const first = dailyResults.record(game.daily, outcome);
+  center.innerHTML = `<p class="played-by"><span>Daily Deal</span> · <span translate="no">${game.daily}</span></p><p class="table-title">You finished ${placeName(outcome.yourPlace)}, your partner ${placeName(outcome.partnerPlace)}.</p><p class="table-subtitle">${levelsText(outcome.levels)}</p>${dailyFirstTry(outcome, first)}<div class="start-actions"><button id="daily-share" class="gold-btn">Copy Result</button><button id="daily-done" class="quiet">Back to Practice</button></div>`;
+  $("last-action").textContent = finishingOrder(result);
+  status("Everyone gets these same cards today. A new deal arrives tomorrow.");
+}
 function newPractice() {
   const s = stats.get();
   modal(
@@ -1357,6 +1421,9 @@ const PAGE_ACTIONS = {
 const CLICK_TARGETS = [
   ["#start-btn", () => act("start")],
   ["#tutorial-btn", () => tutorial.open()],
+  ["#daily-btn", () => startDaily()],
+  ["#daily-share", () => shareDaily()],
+  ["#daily-done", () => leaveDaily()],
   ["#next-btn", () => act("next")],
   [
     "[data-add-bot]",
