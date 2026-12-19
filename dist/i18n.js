@@ -75,6 +75,10 @@ export const messages = {
   "Table Settings": "牌桌设置",
   Practice: "练习",
   "AI Difficulty": "电脑难度",
+  "Partner Difficulty": "对家难度",
+  "Same as Opponents": "与对手相同",
+  "Want a stronger partner while you learn, or a tougher pair of opponents? Set your partner on their own here. Changes apply on each AI's next turn.":
+    "想在学习时有个更强的对家，或者想让对手更难缠？可以在这里单独设置对家的难度。每个电脑玩家会在下一次出牌时生效。",
   Beginner: "入门",
   Medium: "中等",
   Hard: "困难",
@@ -86,8 +90,6 @@ export const messages = {
     "神经网络电脑未能加载，现由困难模式代替。",
   "Beginner often plays a random legal move. Medium balances cards and teamwork. Hard also protects useful combinations. Expert plans its whole hand, tracks every card played, and saves bombs.":
     "入门模式经常随机出合法的牌；中等模式兼顾出牌和配合；困难模式还会保留有用的组合；专家模式会规划整手牌、记住所有已出的牌并保留炸弹。",
-  "Applies to all three practice bots on their next turn.":
-    "从下一回合起应用于三位练习电脑玩家。",
   "Sound & Appearance": "声音与外观",
   Keyboard: "键盘",
   "Letter Shortcuts": "字母快捷键",

@@ -8,6 +8,7 @@ import {
   leadDelay,
   AI_PACES,
   DEFAULT_PACE,
+  practiceLevel,
 } from "./dist/preferences.js";
 import { showRules } from "./dist/rules.js";
 
@@ -115,6 +116,28 @@ test("letter shortcuts are on until turned off, and the choice is kept", () => {
   assert.equal(prefs.value.shortcuts, "on");
   prefs.set("shortcuts", "off");
   assert.equal(preferences(storage).value.shortcuts, "off");
+});
+
+test("your partner can play at a different level from the opponents", () => {
+  const store = new Map(),
+    storage = {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, v),
+    };
+  const prefs = preferences(storage);
+  assert.equal(prefs.value.partner, "same");
+  prefs.set("difficulty", "hard");
+  assert.deepEqual(
+    [1, 2, 3].map((seat) => practiceLevel(prefs.value, seat)),
+    ["hard", "hard", "hard"],
+  );
+  prefs.set("partner", "expert");
+  assert.deepEqual(
+    [1, 2, 3].map((seat) => practiceLevel(prefs.value, seat)),
+    ["hard", "expert", "hard"],
+  );
+  prefs.set("partner", "grandmaster");
+  assert.equal(preferences(storage).value.partner, "expert");
 });
 
 test("AI pace: four choices, 2 seconds by default, old settings carried over", () => {

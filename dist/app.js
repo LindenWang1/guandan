@@ -974,11 +974,7 @@ function renderActions() {
 let neuralNet = null,
   neuralState = "idle";
 function neuralReady() {
-  if (
-    preferences.difficulty !== "neural" ||
-    neuralNet ||
-    neuralState === "failed"
-  )
+  if (!preferences.usesNeural || neuralNet || neuralState === "failed")
     return true;
   if (neuralState === "idle") {
     neuralState = "loading";
@@ -998,8 +994,8 @@ function neuralReady() {
   return false;
 }
 function practiceMove(p) {
-  if (preferences.difficulty !== "neural")
-    return chooseAI(game, p, preferences.difficulty);
+  const level = preferences.levelFor(p);
+  if (level !== "neural") return chooseAI(game, p, level);
   return neuralNet
     ? chooseNeural(neuralNet, game, p)
     : chooseAI(game, p, "hard");

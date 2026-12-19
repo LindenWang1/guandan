@@ -25,9 +25,14 @@ export const leadDelay = (pace) => pace + 600;
 export const paceSelect = (id, pace) =>
   `<select id="${id}">${AI_PACES.map(([ms, name]) => `<option value="${ms}" ${pace === ms ? "selected" : ""}>${name}</option>`).join("")}</select>`;
 
+// The level a practice seat plays at. Your partner sits opposite you.
+const PARTNER_SEAT = 2;
+export const practiceLevel = ({ difficulty, partner }, seat) =>
+  seat === PARTNER_SEAT && partner !== "same" ? partner : difficulty;
 const allowed = {
   // Stored ids stay easy/normal/hard so older saved settings still load.
   difficulty: ["easy", "normal", "hard", "expert", "neural"],
+  partner: ["same", "easy", "normal", "hard", "expert", "neural"],
   theme: ["jade", "midnight", "plum"],
   back: ["classic", "lattice", "stars"],
   sound: ["off", "on"],
@@ -37,6 +42,7 @@ const allowed = {
 export function preferences(storage = browserStorage()) {
   const value = {
     difficulty: "normal",
+    partner: "same",
     theme: "jade",
     back: "classic",
     sound: "off",
@@ -170,6 +176,12 @@ export function createPreferences({
     get difficulty() {
       return prefs.value.difficulty;
     },
+    levelFor(seat) {
+      return practiceLevel(prefs.value, seat);
+    },
+    get usesNeural() {
+      return [prefs.value.difficulty, prefs.value.partner].includes("neural");
+    },
     get takeBack() {
       return prefs.value.takeBack === "on";
     },
@@ -179,7 +191,7 @@ export function createPreferences({
     open() {
       showModal(
         "Table Settings",
-        `<div class="settings-grid"><section><h3>Practice</h3>${select("difficulty", "AI Difficulty", ["Beginner", "Medium", "Hard", "Expert", "Neural"])}<p class="muted">Beginner often plays a random legal move. Medium balances cards and teamwork. Hard also protects useful combinations. Expert plans its whole hand, tracks every card played, and saves bombs.</p><p class="muted">Neural is a network that taught itself by playing over a million hands against copies of itself. It beats Hard and loses to Expert.</p><p class="muted">Applies to all three practice bots on their next turn.</p><label for="pref-pace">AI Pace</label>${paceSelect("pref-pace", getPace())}<p class="muted">How long each AI player waits before moving. A new trick starts after a slightly longer pause.</p>${select("takeBack", "Take Back Moves", ["Off", "On"])}<p class="muted">AI Practice only. Adds a Take Back button that returns the table to just before your last play or pass in this hand.</p></section><section><h3>Sound & Appearance</h3>${select("sound", "Sound Effects", ["Off", "On"])}<label for="sound-volume">Volume <output id="volume-label" for="sound-volume" translate="no">${prefs.value.volume}%</output></label><input id="sound-volume" type="range" min="0" max="100" step="5" value="${prefs.value.volume}"><button id="test-sound" type="button">Test Sound</button><p id="audio-status" class="muted" role="status">Short cues only. No background music.</p>${select("theme", "Table Theme", ["Jade", "Midnight", "Plum"])}${select("back", "Card Backs", ["Classic", "Lattice", "Stars"])}<div class="back-preview" aria-hidden="true"><i class="card-back"></i><i class="card-back"></i><i class="card-back"></i></div></section><section><h3>Keyboard</h3>${select("shortcuts", "Letter Shortcuts", ["On", "Off"])}<p class="muted">H asks for a hint and P passes. Turn these off if you use speech input or tend to press keys by accident. Enter and Esc keep working.</p></section></div><p class="muted">Saved on this device. Your friends can choose their own look and sound.</p>`,
+        `<div class="settings-grid"><section><h3>Practice</h3>${select("difficulty", "AI Difficulty", ["Beginner", "Medium", "Hard", "Expert", "Neural"])}<p class="muted">Beginner often plays a random legal move. Medium balances cards and teamwork. Hard also protects useful combinations. Expert plans its whole hand, tracks every card played, and saves bombs.</p><p class="muted">Neural is a network that taught itself by playing over a million hands against copies of itself. It beats Hard and loses to Expert.</p>${select("partner", "Partner Difficulty", ["Same as Opponents", "Beginner", "Medium", "Hard", "Expert", "Neural"])}<p class="muted">Want a stronger partner while you learn, or a tougher pair of opponents? Set your partner on their own here. Changes apply on each AI's next turn.</p><label for="pref-pace">AI Pace</label>${paceSelect("pref-pace", getPace())}<p class="muted">How long each AI player waits before moving. A new trick starts after a slightly longer pause.</p>${select("takeBack", "Take Back Moves", ["Off", "On"])}<p class="muted">AI Practice only. Adds a Take Back button that returns the table to just before your last play or pass in this hand.</p></section><section><h3>Sound & Appearance</h3>${select("sound", "Sound Effects", ["Off", "On"])}<label for="sound-volume">Volume <output id="volume-label" for="sound-volume" translate="no">${prefs.value.volume}%</output></label><input id="sound-volume" type="range" min="0" max="100" step="5" value="${prefs.value.volume}"><button id="test-sound" type="button">Test Sound</button><p id="audio-status" class="muted" role="status">Short cues only. No background music.</p>${select("theme", "Table Theme", ["Jade", "Midnight", "Plum"])}${select("back", "Card Backs", ["Classic", "Lattice", "Stars"])}<div class="back-preview" aria-hidden="true"><i class="card-back"></i><i class="card-back"></i><i class="card-back"></i></div></section><section><h3>Keyboard</h3>${select("shortcuts", "Letter Shortcuts", ["On", "Off"])}<p class="muted">H asks for a hint and P passes. Turn these off if you use speech input or tend to press keys by accident. Enter and Esc keep working.</p></section></div><p class="muted">Saved on this device. Your friends can choose their own look and sound.</p>`,
       );
       document.getElementById("pref-pace").onchange = (e) =>
         setPace(Number(e.target.value));
