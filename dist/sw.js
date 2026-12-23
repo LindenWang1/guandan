@@ -10,20 +10,50 @@ const storable = (request) => {
     !url.pathname.startsWith("/api/")
   );
 };
+const PAGE = { mode: "navigate" };
 // Invite links open the same page, so their codes stay out of the store.
 const nameOf = (request) =>
   request.mode === "navigate" ? self.registration.scope : request.url;
 
-async function fresh(request) {
-  const response = await fetch(request);
-  if (response.ok) {
+// A full or blocked store must never cost the player a good answer.
+async function remember(request, response) {
+  try {
     const store = await caches.open(STORE);
-    await store.put(nameOf(request), response.clone());
+    await store.put(nameOf(request), response);
+  } catch {
+    // The next visit tries again.
   }
-  return response;
 }
-const kept = async (request) =>
-  (await caches.match(nameOf(request))) ?? Response.error();
+const recall = (request) =>
+  caches.match(nameOf(request)).catch(() => undefined);
+// A page left open across an update may ask for a file that is gone.
+const unusable = (response) =>
+  !response || response.status === 404 || response.status >= 500;
+
+async function answer(event) {
+  const { request } = event;
+  const response = await fetch(request).catch(() => null);
+  if (response?.ok) event.waitUntil(remember(request, response.clone()));
+  if (!unusable(response)) return response;
+  return (await recall(request)) ?? response ?? Response.error();
+}
+
+// Built files carry a fingerprint: app-1A2B3C4D.js. Once a newer one is kept,
+// the older one goes.
+const family = (url) => url.match(/^(.+)-[A-Z0-9]{8}\.js$/)?.[1];
+async function dropOutdated(store, files) {
+  const current = new Set(
+    files.map((file) => new URL(file, nameOf(PAGE)).href),
+  );
+  const renewed = new Set([...current].map(family).filter(Boolean));
+  for (const { url } of await store.keys())
+    if (!current.has(url) && renewed.has(family(url))) await store.delete(url);
+}
+async function keep(files) {
+  const store = await caches.open(STORE);
+  await Promise.allSettled(files.map((file) => store.add(file)));
+  await dropOutdated(store, files);
+}
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
@@ -31,16 +61,9 @@ self.addEventListener("activate", (event) =>
 );
 self.addEventListener("fetch", (event) => {
   if (!storable(event.request)) return;
-  event.respondWith(fresh(event.request).catch(() => kept(event.request)));
+  event.respondWith(answer(event));
 });
 // The page loads before this worker does; it sends what it already fetched.
 self.addEventListener("message", (event) => {
-  const files = event.data?.keep ?? [];
-  event.waitUntil(
-    caches
-      .open(STORE)
-      .then((store) =>
-        Promise.allSettled(files.map((file) => store.add(file))),
-      ),
-  );
+  event.waitUntil(keep(event.data?.keep ?? []));
 });

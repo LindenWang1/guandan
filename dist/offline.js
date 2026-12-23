@@ -1,18 +1,23 @@
 // Installs the worker that lets practice open without a connection.
-// Pictures the page has not needed yet: the seats, and the other table shape.
-export const picturesForLater = [
+// What the page has not needed yet: seats, other tables, and Hand Review.
+export const filesForLater = [
+  "review-worker.js",
   "art/token-coin.webp",
   "art/token-river.webp",
   "art/token-jade.webp",
   "art/token-lotus.webp",
   "art/table-wide-jade.webp",
   "art/table-tall-jade.webp",
+  "art/table-wide-midnight.webp",
+  "art/table-tall-midnight.webp",
+  "art/table-wide-plum.webp",
+  "art/table-tall-plum.webp",
   "art/room-wall-wide.webp",
   "art/room-wall-tall.webp",
 ];
 const filesToKeep = () => [
   "./",
-  ...picturesForLater,
+  ...filesForLater,
   ...performance
     .getEntriesByType("resource")
     .map((entry) => entry.name)

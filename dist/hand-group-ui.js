@@ -1,7 +1,7 @@
 import { HandGroups } from "./hand-groups.js";
 import { declarationLabel, suitedLabel } from "./engine.js";
 import { autoGroup, findBombs, rankStacks } from "./hand-sort.js";
-import { withoutTabStops } from "./card-view.js";
+import { asDrawn } from "./card-view.js";
 
 export function createHandGrouping({
   getGame,
@@ -209,7 +209,7 @@ export function createHandGrouping({
             `<section class="hand-segment saved-group"><div class="group-heading"><button type="button" data-pick-group="${s.id}" aria-pressed="${groups.selected(getSelected())?.id === s.id}">${suitedLabel(s.move)}</button></div><div class="group-cards">${s.cards.map((c) => cardHTML(c, true)).join("")}</div></section>`,
         )
         .join("");
-      if (withoutTabStops(groupList.innerHTML) !== groupedHTML)
+      if (asDrawn(groupList.innerHTML) !== groupedHTML)
         groupList.innerHTML = groupedHTML;
       const loose = sections.filter((s) => !s.id).flatMap((s) => s.cards);
       // Stacked layout: cards of the same rank share a column.

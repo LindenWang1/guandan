@@ -51,9 +51,11 @@ function cardClasses(
 const pickableAttributes = (c, isWild, selected) =>
   ` data-card="${c.id}" aria-label="${rankName(c.r)} ${c.s}${isWild ? ", wild" : ""}" aria-pressed="${selected}"`;
 
-// Rendered markup without the tabindex values the hand sets after drawing, so a
-// redraw check compares only what the markup itself controls.
-export const withoutTabStops = (html) => html.replace(/ tabindex="-?\d+"/g, "");
+// Rendered markup without the tab stops and dimming the hand sets after drawing,
+// so a redraw check compares only what the markup itself controls.
+export const asDrawn = (html) =>
+  html.replace(/ (?:tabindex|data-idle|aria-description)="[^"]*"/g, "");
+
 export function cardHTML(c, options = {}) {
   const { level, interactive = false, selected = false } = options;
   const tag = interactive ? "button" : "div",

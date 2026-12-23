@@ -84,7 +84,7 @@ Combinations guide, table news and streaks (`table-news.test.mjs`).
 ## Docs
 
 - `DEPLOY.md`: running locally and deploying to Cloudflare.
-- `UPDATE-v4.0.md`: the latest changes. `UPDATE-v3.10.md`, `UPDATE-v3.9.md`, `UPDATE-v3.8.md`, `UPDATE-v3.7.md`, `UPDATE-v3.6.md`, `UPDATE-v3.5.1.md`, `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
+- `UPDATE-v4.1.md`: the latest changes. `UPDATE-v4.0.md`, `UPDATE-v3.10.md`, `UPDATE-v3.9.md`, `UPDATE-v3.8.md`, `UPDATE-v3.7.md`, `UPDATE-v3.6.md`, `UPDATE-v3.5.1.md`, `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
 - `screenshots/`: images used by the README and the earlier reviews.
 
 ## Not Committed

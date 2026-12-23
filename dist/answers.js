@@ -4,8 +4,13 @@ import { moves, wild } from "./engine.js";
 // rank stand in for each other, since the engine lists only one way to use them.
 export function answersIn(hand, level, toBeat) {
   const options = moves(hand, level, toBeat);
-  const ranks = new Set(options.flatMap((m) => m.cards.map((c) => c.r)));
-  const useful = hand.filter((c) => ranks.has(c.r) || wild(c, level));
+  // A straight flush needs its own suit; any other play takes the rank alone.
+  const wanted = new Set(
+    options.flatMap((m) => m.cards.map((c) => (m.suit ? c.r + c.s : c.r))),
+  );
+  const useful = hand.filter(
+    (c) => wanted.has(c.r) || wanted.has(c.r + c.s) || wild(c, level),
+  );
   return {
     none: !options.length,
     idle: new Set(

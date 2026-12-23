@@ -108,7 +108,7 @@ Needs Node.js 24+ and pnpm 11.25.0 (`npm install -g pnpm@11.25.0`).
 ```bash
 pnpm install --frozen-lockfile
 pnpm start            # http://127.0.0.1:4174, with practice AND online rooms (local database)
-pnpm test             # 170 tests: rules, AI, online rooms, AI seats, translations
+pnpm test             # 177 tests: rules, AI, online rooms, AI seats, translations
 pnpm arena            # Expert vs Hard AI match; or: node ai/arena.mjs expert medium 300
 pnpm build:demo       # demo/site/ for GitHub Pages, and demo/guandan-demo.html, one file to open anywhere
 ```
@@ -187,7 +187,7 @@ server/            online room API (rooms.js), Cloudflare Worker entry, local SQ
 ai/arena.mjs       AI vs AI matches with mirrored deals
 ai/build-network.mjs  writes dist/neural-weights.js from a trained network
 db/, drizzle/      database schema and migrations
-*.test.mjs         170 automated tests
+*.test.mjs         177 automated tests
 docs/              deployment guide, file guide, earlier changelog, review notes, screenshots
 .github/workflows/ ci.yml (tests) and pages.yml (practice site)
 ```

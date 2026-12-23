@@ -365,6 +365,8 @@ export const messages = {
   "AI Practice only. You still have a moment to see the play.":
     "仅限人机练习。自动不出前会留时间让你看清桌上的牌。",
   Sound: "音效",
+  "Can’t beat this play": "压不过这手牌",
+  "Returning to your table…": "正在回到你的牌桌…",
   "Deal a Practice Hand": "开始练习",
   "Take your seat. Your partner is across the table.":
     "请入座，你的搭档就在对面。",
@@ -708,16 +710,22 @@ export function combo(text) {
 }
 const ordinal = (s) =>
   ({ "1st": "头游", "2nd": "二游", "3rd": "三游", "4th": "末游" })[s] || s;
+// Players keep their own names; only "You" is a word.
+const nameOf = (who) => (who === "You" ? "你" : who);
 const patterns = [
   [
     /^You have won (\d+) of (\d+) practice matches\.$/,
     (_, won, played) => `你已赢下 ${played} 场练习赛中的 ${won} 场。`,
   ],
   [
-    /^(.+) played (.+)\.$/,
-    (_, who, move) => `${messages[who] || who}出 ${combo(move)}。`,
+    /^(.+) played the last cards of the hand\.$/,
+    (_, name) => `${name === "You" ? "你" : name} 打出了本局最后一手牌。`,
   ],
-  [/^(.+) passed\.$/, (_, who) => `${messages[who] || who}不出。`],
+  [
+    /^(.+) played (.+)\.$/,
+    (_, who, move) => `${nameOf(who)}出 ${combo(move)}。`,
+  ],
+  [/^(.+) passed\.$/, (_, who) => `${nameOf(who)}不出。`],
   [
     /^(.+) takes over from (.+)\.$/,
     (_, now, before) => `${now} 接替 ${before} 继续比赛。`,
@@ -817,10 +825,6 @@ const patterns = [
   ],
   [/^(.+) has the lead\.$/, (_, name) => `由 ${name} 领出。`],
   [
-    /^(.+) played the last cards of the hand\.$/,
-    (_, name) => `${name === "You" ? "你" : name} 打出了本局最后一手牌。`,
-  ],
-  [
     /^Level Team: (Your Team|Opponents) · Level (.+)$/,
     (_, team, r) => `${team === "Your Team" ? "我方" : "对方"}打级 · 打 ${r}`,
   ],
@@ -906,7 +910,12 @@ export function translate(text, language = "zh-CN") {
   return result === undefined ? text : text.replace(trimmed, () => result);
 }
 
-const TRANSLATED_ATTRIBUTES = ["placeholder", "aria-label", "title"];
+const TRANSLATED_ATTRIBUTES = [
+  "placeholder",
+  "aria-label",
+  "aria-description",
+  "title",
+];
 // What the page and the language button say while each language is showing.
 const LANGUAGE_LABELS = {
   en: {

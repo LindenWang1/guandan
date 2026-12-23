@@ -436,7 +436,8 @@ dialog select {
   color: #302420;
   font-size: 1rem;
 }
-#join-code {
+/* The code is in capitals; its example is a plain sentence. */
+#join-code:not(:placeholder-shown) {
   text-transform: uppercase;
 }
 .form-actions {
@@ -1193,6 +1194,10 @@ body {
 }
 .deal-deck .card-back:nth-child(3) {
   translate: -2px -4px;
+}
+.flying-card {
+  position: fixed;
+  margin: -45px 0 0 -32px;
 }
 .flying-back {
   box-shadow:

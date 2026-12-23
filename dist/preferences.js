@@ -82,23 +82,27 @@ export function preferences(storage = browserStorage()) {
   };
 }
 
-const justWon = (previous, next) => next.ended && !previous.ended && next.won;
+function endingCue(previous, next) {
+  if (!next.ended || previous.ended || !next.seated) return null;
+  return next.won ? "win" : "loss";
+}
 const turnArrived = (previous, next) =>
   next.myTurn && (!previous.myTurn || next.plays !== previous.plays);
 
 function actionCue(previous, next) {
   if (next.plays > previous.plays) return next.bomb ? "bomb" : "card";
-  const passed =
-    next.plays === previous.plays && next.passes !== previous.passes;
-  return passed ? "pass" : null;
+  if (next.plays !== previous.plays || !previous.trick) return null;
+  // The third pass clears the table; a pass taken back makes no sound.
+  return next.passes > previous.passes || !next.trick ? "pass" : null;
 }
 // The cues for what changed between two moments at the same table, in order.
 export function soundEvents(previous, next) {
   if (!previous || previous.table !== next.table) return [];
-  if (previous.context !== next.context) return next.fresh ? ["deal"] : [];
+  if (previous.context !== next.context)
+    return next.fresh ? ["deal", next.myTurn && "turn"].filter(Boolean) : [];
   return [
     actionCue(previous, next),
-    justWon(previous, next) && "win",
+    endingCue(previous, next),
     turnArrived(previous, next) && "turn",
   ].filter(Boolean);
 }
@@ -118,13 +122,17 @@ function tableMoment(g, room) {
     context: `${tableName(g, room)}:${g.round}`,
     fresh: g.phase !== "ready" && !made.plays,
     passes: g.passes || 0,
+    trick: !!g.trick,
+    seated,
     ended: ["round-over", "game-over"].includes(g.phase),
     won: seated && g.result?.winner === 0,
     myTurn: seated && g.phase === "playing" && g.turn === 0,
   };
 }
 
+// Seconds before the next cue; your turn waits for the deal to finish.
 const CUE_GAP = 0.32;
+const DEAL_GAP = 1.4;
 // The menu names the setting; the header shows it as a speaker.
 function showSound(on) {
   const text = on ? "Sound On" : "Sound Off";
@@ -164,7 +172,7 @@ export function createPreferences({
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return false;
       audio ||= new Audio();
-      if (audio.state === "suspended") await audio.resume();
+      if (audio.state !== "running") await audio.resume();
       return audio.state === "running";
     } catch {
       return false;
@@ -184,6 +192,7 @@ export function createPreferences({
     }
   }
   document.addEventListener("pointerdown", unlock, { passive: true });
+  document.addEventListener("click", unlock);
   document.addEventListener("keydown", unlock);
   apply();
   const select = (key, title, labels) =>
@@ -268,7 +277,11 @@ export function createPreferences({
       const events = soundEvents(previous, next);
       previous = next;
       if (isPaused()) return;
-      events.forEach((event, i) => play(event, i * CUE_GAP));
+      let delay = 0;
+      for (const event of events) {
+        play(event, delay);
+        delay += event === "deal" ? DEAL_GAP : CUE_GAP;
+      }
     },
   };
 }

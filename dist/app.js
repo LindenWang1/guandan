@@ -40,17 +40,20 @@ import { nextMatchScorebook } from "./scorebook.js";
 import { createScoreboard } from "./scoreboard-ui.js";
 import { timeoutMove } from "./turn-clock.js";
 import { createTurnClock } from "./turn-clock-ui.js";
-import { cardHTML, isRedCard, withoutTabStops } from "./card-view.js";
+import { cardHTML, isRedCard, asDrawn } from "./card-view.js";
 import {
   cardPositions,
   centreOf,
   dealDuration,
   dealToTable,
   flyPlayIn,
+  flyTribute,
   GLIDE,
   glideHand,
   glideTable,
   reducedMotion,
+  sweepPile,
+  TRIBUTE_STEP,
 } from "./table-motion.js";
 import { installCardSwipe } from "./card-swipe.js";
 import { dealReaction, reactionTo, REACTION_DELAY } from "./table-reactions.js";
@@ -106,7 +109,7 @@ const HAS_ROOMS = document.documentElement.dataset.rooms !== "off";
 const selectionHistory = new SelectionHistory();
 let visualSignature = "",
   selectionAnchor = null;
-let paused = ["playing", "tribute"].includes(recovered?.phase);
+let paused = recovered?.phase === "playing";
 // Take Back keeps a snapshot before each of your practice moves.
 const takeBack = createTakeBack();
 let game = recovered || new Game(),
@@ -243,15 +246,13 @@ function tributeMarker(p) {
   return parts.map(tributeCardHTML).join("");
 }
 // Your answers to the play on the table, worked out once for each turn.
-let answered = { key: "" };
+let answered = {};
 function yourAnswers() {
   if (!canPlay() || !game.trick) return { none: false, idle: new Set() };
-  const key = `${handContext()}:${playsMade()}:${game.passes}`;
-  if (answered.key !== key)
-    answered = {
-      key,
-      ...answersIn(game.hands[0], game.level, game.trick.move),
-    };
+  const [hand] = game.hands,
+    { move } = game.trick;
+  if (answered.hand !== hand || answered.move !== move)
+    answered = { hand, move, ...answersIn(hand, game.level, move) };
   return answered;
 }
 const nothingBeats = () => yourAnswers().none;
@@ -424,23 +425,40 @@ function openOn(scene) {
     requestAnimationFrame(() => (document.body.dataset.settled = "")),
   );
 }
+let takingSeat = false,
+  cameraStopsAt = 0;
+const cameraRemaining = () => Math.max(0, cameraStopsAt - Date.now());
 const sceneNow = (lobby) => {
-  // Mid-action the camera is already on its way.
-  if (busy) return document.body.dataset.scene;
+  if (takingSeat) return "table";
   return lobby || game.phase === "ready" ? "title" : "table";
 };
 function setScene(scene) {
   if (!("settled" in document.body.dataset)) return openOn(scene);
   if (document.body.dataset.scene === scene) return;
-  glideTable(document.querySelector(".table-surface"), () => {
+  const table = document.querySelector(".table");
+  glideTable(table.querySelector(".table-surface"), () => {
     document.body.dataset.scene = scene;
   });
+  if (reducedMotion()) return;
+  cameraStopsAt = Date.now() + GLIDE;
+  markFor(table, "arriving", GLIDE);
+}
+// Keeps a class on an element for a moment.
+const markTimers = new Map();
+function markFor(el, name, duration) {
+  clearTimeout(markTimers.get(name));
+  el.classList.add(name);
+  markTimers.set(
+    name,
+    setTimeout(() => el.classList.remove(name), duration),
+  );
 }
 async function takeYourSeat() {
   if (document.body.dataset.scene === "table") return;
+  takingSeat = true;
   setScene("table");
-  if (!reducedMotion())
-    await new Promise((resolve) => setTimeout(resolve, GLIDE));
+  await new Promise((resolve) => setTimeout(resolve, cameraRemaining()));
+  takingSeat = false;
 }
 function renderModeChrome() {
   const online = mode === "online",
@@ -476,6 +494,7 @@ function renderBoard() {
   document.querySelector(".table").dataset.phase = game.phase;
   centerView()($("table-center"));
   $("status").classList.toggle("warning", canPlay() || owesTribute());
+  animateTributes();
   renderPracticeControls();
   $("organize-btn").disabled = !game.hands[0].length || game.phase === "ready";
   renderTakeBack();
@@ -759,7 +778,10 @@ function trickHTML() {
   return `<div class="trick">${beatenPlayHTML()}${playedCardsHTML(move)}</div><p class="played-by" data-team="${player % 2 ? "b" : "a"}"><b>${nameHTML(player)}</b> <button type="button" class="combo-name${move.bomb ? " bomb-label" : ""}" data-action="combinations" data-combination="${move.type}" title="See what beats this">${label(move)}</button></p>`;
 }
 // Redrawn only when the trick changes, so a play still flying in is not cut short.
+let drawnTrick = "";
+const trickContext = () => `${handContext()}:${playsMade()}`;
 function drawTrick(center, html) {
+  drawnTrick = trickContext();
   if (center.dataset.trick !== html || !center.querySelector(".played-cards"))
     center.innerHTML = html;
   center.dataset.trick = html;
@@ -779,7 +801,15 @@ function lastPlayHTML() {
   if (!last) return "";
   return `<p class="previous-trick"><span>Last Play</span>: ${nameHTML(last.player)} · <span>${label(last.move)}</span></p>`;
 }
+// Three passes win the trick: its cards leave the table with the winner.
+function sweepWonTrick(center) {
+  const pile = center.querySelector(".trick"),
+    winner = game.playedCards?.at(-1)?.player;
+  if (pile && winner !== undefined && drawnTrick === trickContext())
+    sweepPile(pile, seatPoint(winner));
+}
 function renderOpenLead(center) {
+  sweepWonTrick(center);
   const yours = game.turn === 0 && !room?.spectator;
   center.innerHTML = `<p class="table-title">${yours ? "The table is yours." : `${escape(playerName(game.turn))} has the lead.`}</p><p class="table-subtitle">A fresh trick. Any legal combination.</p>${lastPlayHTML()}`;
   $("last-action").textContent =
@@ -842,7 +872,13 @@ function pastMatches() {
     ? `You have won ${wins} of ${matches} practice matches.`
     : "108 Cards · 4 Players · 2 Teams";
 }
+// Set while a saved online seat is being found again.
+let returning = false;
 function renderWelcome(center) {
+  if (returning) {
+    center.innerHTML = '<p class="table-title">Returning to your table…</p>';
+    return;
+  }
   center.innerHTML = `<div class="welcome-hand" aria-hidden="true" translate="no">${WELCOME_HAND.map((c) => cardHTML(c)).join("")}</div><div class="start-actions">${welcomeButtons()}</div><p class="table-subtitle welcome-line">Empty your hand before the other pair does, and climb from level 2 to Ace.</p>`;
   $("last-action").textContent = pastMatches();
   status(
@@ -914,9 +950,13 @@ function rememberOwnPlay() {
     }),
   );
 }
+// Phones leave your own seat out, so your hand stands in for it.
+function seatPoint(p) {
+  const seat = $(`player-${p}`);
+  return centreOf(seat.offsetWidth ? seat : $("hand"));
+}
 function playOrigins(latestPlay) {
-  const seat = $(`player-${latestPlay.player}`);
-  const fromSeat = [centreOf(seat)];
+  const fromSeat = [seatPoint(latestPlay.player)];
   if (latestPlay.player !== 0 || !ownPlayOrigins) return [fromSeat, 0.45];
   const fromHand = latestPlay.move.cards.map(
     (c) => ownPlayOrigins.get(c.id) || fromSeat[0],
@@ -1019,7 +1059,7 @@ function fitHand(hand) {
 // Redraws the hand when it changed, returning where each card sat before.
 function writeHand(html) {
   const hand = $("hand");
-  if (withoutTabStops(hand.innerHTML) === html) return null;
+  if (asDrawn(hand.innerHTML) === html) return null;
   const before = cardPositions(hand);
   hand.innerHTML = html;
   return before;
@@ -1065,16 +1105,44 @@ function animateDeal() {
   const firstLook = dealtKey === null;
   dealtKey = key;
   if (firstLook || !freshDeal()) return false;
-  dealEndsAt = Date.now() + dealDuration(CARDS_PER_SEAT);
-  if (dealDuration(CARDS_PER_SEAT)) [1, 2, 3].forEach((p) => countSeatUp(p, 0));
+  tributesShown = { hand: handContext(), count: 0 };
+  const wait = cameraRemaining();
+  if (dealDuration(CARDS_PER_SEAT)) {
+    dealEndsAt = Date.now() + wait + dealDuration(CARDS_PER_SEAT);
+    markFor(document.querySelector(".table"), "dealing", dealRemaining());
+    [1, 2, 3].forEach((p) => countSeatUp(p, 0));
+  }
   dealToTable({
     deck: $("table-center"),
     seats: [0, 1, 2, 3].map((p) => p && dealTarget(p)),
     handCards: dealOrder([...$("hand").querySelectorAll(".card")]),
     cardsPerSeat: CARDS_PER_SEAT,
     onLand: countSeatUp,
+    wait,
   });
   return true;
+}
+// Tribute travels face up from the seat that pays to the seat that receives.
+let tributesShown = { hand: null, count: 0 };
+function animateTributes() {
+  const moved = (game.tributes || []).filter((t) => t.card);
+  // A hand opened midway has already seen its tribute change hands.
+  const count =
+    tributesShown.hand === handContext()
+      ? Math.min(tributesShown.count, moved.length)
+      : moved.length;
+  tributesShown = { hand: handContext(), count: moved.length };
+  if (reducedMotion()) return;
+  for (const { card, from, to } of moved.slice(count)) {
+    const wait = dealRemaining();
+    flyTribute({
+      html: cardHTML(card, { level: game.level }),
+      from: seatPoint(from),
+      to: seatPoint(to),
+      wait,
+    });
+    dealEndsAt = Date.now() + wait + TRIBUTE_STEP;
+  }
 }
 // Card backs land in the seat's own fan when it shows one.
 function dealTarget(p) {
@@ -1161,10 +1229,14 @@ function dimIdleCards() {
   for (const card of document.querySelectorAll(
     "#hand [data-card], #grouped-cards [data-card]",
   ))
-    card.classList.toggle(
-      "idle",
-      preferences.dimming && idle.has(card.dataset.card),
-    );
+    markIdle(card, preferences.dimming && idle.has(card.dataset.card));
+  $("hand").classList.toggle("answering", preferences.dimming && idle.size > 0);
+}
+function markIdle(card, idle) {
+  if (card.hasAttribute("data-idle") === idle) return;
+  card.toggleAttribute("data-idle", idle);
+  if (idle) card.setAttribute("aria-description", "Can’t beat this play");
+  else card.removeAttribute("aria-description");
 }
 function renderActions() {
   grouping.refreshControls();
@@ -1184,6 +1256,9 @@ function renderActions() {
 // scheduled; if they cannot load, Hard plays in its place.
 let neuralNet = null,
   neuralState = "idle";
+window.addEventListener("online", () => {
+  if (neuralState === "failed") neuralState = "idle";
+});
 function neuralReady() {
   if (
     game.daily ||
@@ -1229,7 +1304,8 @@ const passesForYou = () =>
   nothingBeats();
 function schedule() {
   clearTimeout(timer);
-  if (passesForYou()) timer = setTimeout(() => act("pass"), AUTO_PASS_DELAY);
+  if (passesForYou())
+    timer = setTimeout(() => act("pass", { automatic: true }), AUTO_PASS_DELAY);
   if (
     mode === "practice" &&
     game.phase === "playing" &&
@@ -1315,7 +1391,8 @@ const PRACTICE_ACTIONS = {
 };
 // Moves Take Back can undo.
 const UNDOABLE_ACTIONS = new Set(["play", "pass", "tribute"]);
-const takeBackCovers = (action) =>
+const takeBackCovers = (action, { automatic }) =>
+  !automatic &&
   mode === "practice" &&
   preferences.takeBack &&
   !game.daily &&
@@ -1330,14 +1407,18 @@ function clearChoice() {
 async function send(action, payload) {
   // Practice moves apply at once; only online actions wait on the network.
   if (mode === "online") return net.action(action, payload);
+  const table = game;
   if (action === "start") await takeYourSeat();
+  // An online seat can come back while the camera is still moving.
+  if (mode !== "practice" || game !== table) return;
   PRACTICE_ACTIONS[action]?.(payload);
 }
 async function act(action, payload = {}) {
   if (room?.spectator || busy) return;
+  const byKeyboard = document.activeElement?.matches(":focus-visible");
   busy = true;
   renderActions();
-  const snapshot = takeBackCovers(action);
+  const snapshot = takeBackCovers(action, payload);
   if (snapshot) takeBack.remember(game);
   try {
     await send(action, payload);
@@ -1350,7 +1431,18 @@ async function act(action, payload = {}) {
     busy = false;
     render();
     schedule();
+    if (byKeyboard) keepKeyboardPlace();
   }
+}
+// The button just used may be gone or disabled; the hand is where play goes on.
+function keepKeyboardPlace() {
+  const at = document.activeElement;
+  if (at && at !== document.body && !at.disabled) return;
+  document
+    .querySelector(
+      '#next-btn, [data-action="see-results"], #hand [tabindex="0"]',
+    )
+    ?.focus({ preventScroll: true });
 }
 // Interactive tutorial: lessons in the dialog; your saved game is untouched.
 const tutorial = createTutorial({
@@ -1509,16 +1601,19 @@ function resetPractice() {
 // The Daily Deal can be opened at any time; the practice match waits, saved,
 // until you come back to it.
 const dailyResults = dailyRecord(browserStorage());
-function showGame(next) {
+// A match left paused is still paused when you come back to it.
+let practicePaused = true;
+function showGame(next, startPaused = false) {
   clearTimeout(timer);
   game = next;
-  paused = false;
+  paused = startPaused && game.phase === "playing";
   clearChoice();
   render();
   schedule();
 }
 function startDaily() {
   if (mode !== "practice" || busy) return;
+  if (!game.daily) practicePaused = paused;
   const key = dailyKey(),
     saved = dailySession.load();
   if (saved?.daily === key && !ENDED.includes(saved.phase))
@@ -1533,7 +1628,7 @@ function startDaily() {
 function leaveDaily() {
   if (ENDED.includes(game.phase)) dailySession.clear();
   savePref("guandan-table", "practice");
-  showGame(savedPractice() || new Game());
+  showGame(savedPractice() || new Game(), practicePaused);
 }
 const dailyURL = () => `${location.origin}${location.pathname}`;
 async function shareDaily() {
@@ -2059,8 +2154,14 @@ if (!HAS_ROOMS) {
       });
   else modal("Spectator", "<p>Spectator link is invalid or expired.</p>");
 } else if (saved && (!invite || saved.code === invite)) {
+  returning = true;
+  render();
   newNetwork()
     .resume()
+    .finally(() => {
+      returning = false;
+      render();
+    })
     .then((ok) => {
       if (!ok && invite) showOnline(invite);
     })

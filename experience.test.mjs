@@ -304,17 +304,39 @@ test("preferences reject invalid saved values and sound cues do not replay on po
   assert.deepEqual(soundEvents(null, a), []);
   assert.deepEqual(soundEvents(a, a), []);
   assert.deepEqual(soundEvents(a, { ...a, myTurn: true }), ["turn"]);
-  assert.deepEqual(soundEvents(a, { ...a, passes: 1 }), ["pass"]);
+  const answering = { ...a, trick: true };
+  assert.deepEqual(soundEvents(answering, { ...answering, passes: 1 }), [
+    "pass",
+  ]);
+  assert.deepEqual(
+    soundEvents({ ...answering, passes: 2 }, { ...a, myTurn: true }),
+    ["pass", "turn"],
+  );
+  assert.deepEqual(soundEvents({ ...answering, passes: 1 }, answering), []);
   assert.deepEqual(soundEvents(a, { ...a, plays: 1, myTurn: true }), [
     "card",
     "turn",
   ]);
   assert.deepEqual(
-    soundEvents(a, { ...a, plays: 1, bomb: true, ended: true, won: true }),
+    soundEvents(a, {
+      ...a,
+      plays: 1,
+      bomb: true,
+      ended: true,
+      won: true,
+      seated: true,
+    }),
     ["bomb", "win"],
   );
+  const lost = { ...a, plays: 1, ended: true, seated: true };
+  assert.deepEqual(soundEvents(a, lost), ["card", "loss"]);
+  assert.deepEqual(soundEvents(a, { ...lost, seated: false }), ["card"]);
   const nextHand = { ...a, context: "a:2", fresh: true };
   assert.deepEqual(soundEvents(a, nextHand), ["deal"]);
+  assert.deepEqual(soundEvents(a, { ...nextHand, myTurn: true }), [
+    "deal",
+    "turn",
+  ]);
   assert.deepEqual(soundEvents(a, { ...nextHand, fresh: false }), []);
   assert.deepEqual(soundEvents(a, { ...nextHand, table: "b" }), []);
   for (const e of Object.values(EMOTES))

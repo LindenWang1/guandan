@@ -81,22 +81,74 @@ function flyIntoHand(card, from, delay) {
 // yours receive a card back every other round, enough to read as a stream
 // without crowding the felt; your hand's cards fly in themselves. onLand(seat,
 // count) runs as each card arrives, so a seat can count up to its full hand.
-export function dealToTable({ deck, seats, handCards, cardsPerSeat, onLand }) {
+export function dealToTable({
+  deck,
+  seats,
+  handCards,
+  cardsPerSeat,
+  onLand,
+  wait = 0,
+}) {
   if (reducedMotion()) return;
   const layer = dealLayer(),
     origin = centreOf(deck);
-  deckAt(layer, origin, dealDuration(cardsPerSeat));
+  const pack = deckAt(layer, origin, dealDuration(cardsPerSeat));
+  pack.style.animationDelay = `${wait}ms`;
   const targets = seats.map((seat) => seat && centreOf(seat));
   for (let round = 0; round < cardsPerSeat; round++)
     for (let seat = 0; seat < SEATS; seat++) {
-      const delay = round * DEAL_STEP + (seat * DEAL_STEP) / SEATS;
+      const delay = wait + round * DEAL_STEP + (seat * DEAL_STEP) / SEATS;
       if (seat === 0 && handCards[round])
         flyIntoHand(handCards[round], origin, delay);
       else if (seat && targets[seat] && round % 2 === 0)
         flyBack(layer, origin, targets[seat], delay);
       setTimeout(() => onLand(seat, round + 1), delay + FLIGHT);
     }
-  setTimeout(() => layer.remove(), dealDuration(cardsPerSeat) + 200);
+  setTimeout(() => layer.remove(), wait + dealDuration(cardsPerSeat) + 200);
+}
+
+// A tribute card shows its face, crosses the table and joins the other hand.
+export const TRIBUTE_STEP = 700;
+export function flyTribute({ html, from, to, wait }) {
+  const layer = dealLayer();
+  layer.innerHTML = html;
+  const card = layer.firstElementChild;
+  card.classList.add("flying-card");
+  card.style.left = `${from.x}px`;
+  card.style.top = `${from.y}px`;
+  const there = offset(to, from);
+  card.animate(
+    [
+      { translate: "0 0", scale: 0.5, opacity: 0 },
+      { translate: "0 0", scale: 1.1, opacity: 1, offset: 0.2 },
+      { translate: there, scale: 1, opacity: 1, offset: 0.8 },
+      { translate: there, scale: 0.5, opacity: 0 },
+    ],
+    { duration: 1300, delay: wait, easing: "ease-in-out", fill: "both" },
+  ).onfinish = () => layer.remove();
+}
+
+// A finished trick leaves with the player who won it.
+export function sweepPile(pile, to) {
+  if (reducedMotion()) return;
+  const was = pile.getBoundingClientRect(),
+    table = pile.closest(".table"),
+    frame = table.getBoundingClientRect(),
+    swept = pile.cloneNode(true);
+  swept.classList.add("swept");
+  swept.setAttribute("aria-hidden", "true");
+  swept.style.left = `${was.left - frame.left}px`;
+  swept.style.top = `${was.top - frame.top}px`;
+  swept.style.width = `${was.width}px`;
+  const away = offset(to, centreOf(pile));
+  table.append(swept);
+  swept.animate(
+    [
+      { translate: "0 0", scale: 1, opacity: 1 },
+      { translate: away, scale: 0.25, opacity: 0 },
+    ],
+    { duration: 420, easing: "cubic-bezier(0.5, 0, 0.8, 0.4)" },
+  ).onfinish = () => swept.remove();
 }
 
 // A play lands on the table from where it came from: each card's own place in

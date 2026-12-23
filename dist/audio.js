@@ -46,6 +46,7 @@ export const cues = Object.freeze({
     pluck(0, 0.1, 0.24),
     pluck(4, 0.16, 0.2),
   ],
+  loss: [2, 1, 0].map((note, i) => pluck(note, i * 0.22, 0.26)),
   win: [0, 2, 3, 4, 5, 6].map((note, i) => pluck(note, i * 0.1, 0.32)),
 });
 
