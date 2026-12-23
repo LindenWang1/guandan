@@ -299,7 +299,7 @@ test("three full online hands with human actions, tribute and next-hand transiti
   }
   db.sqlite.close();
 });
-test("leaving ends active matches, expiry invalidates credentials, stale state rejected", async () => {
+test("an AI plays on for a leaver, expiry invalidates credentials, stale state rejected", async () => {
   const { db, call } = await lobby();
   await start(call);
   let v = (await call(0)).data;
@@ -309,19 +309,44 @@ test("leaving ends active matches, expiry invalidates credentials, stale state r
     200,
   );
   v = (await call(0)).data;
-  assert.equal(v.room.stage, "closed");
+  assert.equal(v.room.stage, "playing");
+  assert.equal(v.room.members[1].bot, true);
+  assert.equal(v.game.names[1], v.room.members[1].name);
+  assert.equal((await call(1)).status, 401, "the old seat no longer opens");
+  // Someone with the code can take the seat back from the AI.
   assert.equal(
-    (
-      await call(0, {
-        action: "play",
-        version: v.room.version,
-        cardIds: [v.game.hand[0].id],
-      })
-    ).status,
+    (await call(4, { action: "join", name: "Back Again" })).status,
+    200,
+  );
+  v = (await call(4)).data;
+  assert.equal(v.room.seat, 1);
+  assert.equal(v.game.hand.length, v.game.counts[0]);
+  assert.equal(v.room.members[1].bot, false);
+  // The table closes once nobody is left, passing the host on until then.
+  for (const seat of [0, 2, 3, 4]) {
+    const { version, host } = (await call(seat)).data.room;
+    if (seat) assert.notEqual(host, 0);
+    assert.equal((await call(seat, { action: "leave", version })).status, 200);
+  }
+  assert.equal(
+    (await call(1, { action: "join", name: "Too Late" })).status,
     410,
   );
   db.sqlite.prepare("UPDATE rooms SET expires_at = 0").run();
   assert.equal((await call(0)).status, 404);
+  db.sqlite.close();
+});
+
+test("names are stripped of invisible characters", async () => {
+  const { db, call } = await lobby();
+  const { version } = (await call(3)).data.room;
+  await call(3, { action: "leave", version });
+  const hidden = { action: "join", name: "\u200b\u202e" };
+  assert.equal((await call(4, hidden)).status, 400);
+  const disguised = { action: "join", name: "Ho\u200bst" };
+  assert.notEqual((await call(4, disguised)).status, 200, "Host is taken");
+  await call(4, { action: "join", name: "Mi\u200ba" });
+  assert.equal((await call(4)).data.room.members[3].name, "Mia");
   db.sqlite.close();
 });
 

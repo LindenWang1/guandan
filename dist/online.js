@@ -17,6 +17,19 @@ export const roomCode = () =>
   ).join("");
 const validSeat = (s) =>
   s && /^[A-Z2-9]{8}$/.test(s.code) && /^[a-f0-9]{64}$/.test(s.token);
+// Moves that only make sense at the exact point in the hand they were made for.
+const SEAT_GONE = [401, 403, 404, 410];
+const GAME_MOVES = new Set(["play", "pass", "tribute"]);
+const gamePoint = ({ game }) =>
+  game &&
+  [
+    game.phase,
+    game.round,
+    game.turn,
+    game.passes,
+    game.playedCards?.length,
+    game.returns?.length,
+  ].join();
 export class OnlineRoom {
   constructor(
     onUpdate,
@@ -192,21 +205,40 @@ export class OnlineRoom {
     } else if (!error.status || [401, 404, 410].includes(error.status))
       this.failed(error);
   }
+  // An emote or a setting from someone else changes the table's version but
+  // not the hand. If nothing that matters moved, the action goes again.
+  async sendPastConflict(action, payload) {
+    const send = () => {
+      this.pending = {
+        ...payload,
+        action,
+        version: this.latest.room.version,
+        requestId: crypto.randomUUID(),
+      };
+      return this.sendOnceMore(this.pending);
+    };
+    const before = gamePoint(this.latest);
+    try {
+      return await send();
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      await this.recoverFrom(error);
+      const moved = gamePoint(this.latest) !== before;
+      if (this.stopped || (moved && GAME_MOVES.has(action))) throw error;
+      return send();
+    }
+  }
   async action(action, payload = {}) {
     this.requireCanAct();
-    const body = {
-      ...payload,
-      action,
-      version: this.latest.room.version,
-      requestId: crypto.randomUUID(),
-    };
-    this.pending = body;
     try {
-      const data = await this.sendOnceMore(body);
+      const data = await this.sendPastConflict(action, payload);
       if (action === "leave") this.forget();
       else this.accept(data);
       return data;
     } catch (error) {
+      // The first "leave" can arrive while its answer is lost: the seat is gone.
+      if (action === "leave" && SEAT_GONE.includes(error.status))
+        return this.forget();
       await this.recoverFrom(error);
       throw error;
     } finally {

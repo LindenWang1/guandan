@@ -224,6 +224,56 @@ test("uncertain action retries use the same idempotency key and reject stale res
   assert.equal(c.pending, null);
 });
 
+const conflicted = (after) => {
+  const sent = [];
+  const room = new OnlineRoom(
+    () => {},
+    () => {},
+    {
+      storage: memory(),
+      fetcher: async (_, { body }) => {
+        if (!body) return response({ ...view(3), game: after });
+        sent.push(JSON.parse(body));
+        return sent.length === 1
+          ? response({ error: "The table changed." }, 409)
+          : response({ ...view(4), game: after });
+      },
+    },
+  );
+  room.credentials = seat;
+  room.latest = {
+    ...view(2),
+    game: { phase: "playing", round: 1, turn: 0, passes: 0, playedCards: [] },
+  };
+  return { room, sent };
+};
+test("a play survives an emote or setting that changed the table first", async () => {
+  const { room, sent } = conflicted({
+    phase: "playing",
+    round: 1,
+    turn: 0,
+    passes: 0,
+    playedCards: [],
+  });
+  await room.action("play", { cardIds: ["a"] });
+  assert.deepEqual(
+    sent.map((body) => body.version),
+    [2, 3],
+  );
+  assert.notEqual(sent[0].requestId, sent[1].requestId);
+});
+test("a play is not sent again once the hand has moved on", async () => {
+  const { room, sent } = conflicted({
+    phase: "playing",
+    round: 1,
+    turn: 1,
+    passes: 1,
+    playedCards: [],
+  });
+  await assert.rejects(room.action("play", { cardIds: ["a"] }), /changed/);
+  assert.equal(sent.length, 1);
+});
+
 test("native browser fetch retains its global receiver", async (t) => {
   t.mock.method(globalThis, "fetch", function () {
     assert.equal(this, globalThis);

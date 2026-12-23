@@ -11,6 +11,7 @@ import {
 import { validEmote, EMOTE_DURATION, EMOTE_COOLDOWN } from "../dist/emotes.js";
 const TTL = 24 * 60 * 60 * 1000;
 export const BOT_LEVELS = ["easy", "normal", "hard", "expert"];
+const REPLACEMENT_LEVEL = "hard"; // plays on for someone who left
 const BOT_NAMES = ["River", "Jade", "Lotus", "Willow", "Pine", "Maple"];
 const BOT_PACE = 1500; // ms between moves by AI seats
 const BOT_LEAD_PACE = 2100; // ...and before an AI seat leads a new trick
@@ -64,8 +65,12 @@ function validName(name) {
     typeof name === "string" && fits(name.trim()),
     "Use a name between 1 and 18 characters.",
   );
-  const clean = name.replace(/[\x00-\x1f\x7f]/g, "").trim();
-  requireThat(clean.length > 0, "Use a name between 1 and 18 characters.");
+  // Control and invisible characters could disguise a name as another one.
+  const clean = name
+    .normalize("NFKC")
+    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .trim();
+  requireThat(fits(clean), "Use a name between 1 and 18 characters.");
   requireThat(
     !LOOKS_LIKE_AI_SEAT.test(clean),
     "Names ending in (AI) are saved for AI players. Choose another name.",
@@ -148,6 +153,9 @@ function resultView(result, seat, rel) {
   return {
     ...result,
     winner: relativeTeam(result.winner, seat),
+    levelTeam: relativeTeam(result.levelTeam ?? 0, seat),
+    levelsBefore:
+      result.levelsBefore && ownTeamFirst(result.levelsBefore, seat),
     order: result.order.map(rel),
   };
 }
@@ -512,6 +520,31 @@ function nextBotName(room) {
   return `${base} (AI)`;
 }
 
+// Who sits in a seat can change mid-match; the hand carries on.
+function seatMember(room, seat, member) {
+  const before = room.members[seat].name;
+  room.members[seat] = member;
+  withGame({ room }, (g) => {
+    g.names[seat] = member.name;
+    g.log(`${member.name} takes over from ${before}.`);
+  });
+}
+const replacementFor = (room) => ({
+  name: nextBotName(room),
+  tokenHash: null,
+  bot: true,
+  level: REPLACEMENT_LEVEL,
+  ready: true,
+  // A person can still take this seat with the room code.
+  open: true,
+});
+// The host must be a person; a table of only AI players closes.
+function passHostOn(room, leaving) {
+  if (room.host === leaving)
+    room.host = room.members.findIndex((m) => m && !m.bot);
+  if (room.host < 0) room.stage = "closed";
+}
+
 const ACTIONS = {
   "turn-clock"(ctx) {
     requireHost(ctx, "Only the host can change room settings.");
@@ -648,34 +681,37 @@ const ACTIONS = {
   },
   leave(ctx) {
     const { room } = ctx;
-    if (room.stage !== "lobby") {
-      room.stage = "closed";
-      return;
+    if (room.stage === "playing")
+      seatMember(room, ctx.seat, replacementFor(room));
+    else {
+      room.members[ctx.seat] = null;
+      unready(room);
     }
-    room.members[ctx.seat] = null;
-    unready(room);
-    // The host must be a person; a table of only AI players closes.
-    if (room.host === ctx.seat)
-      room.host = room.members.findIndex((m) => m && !m.bot);
-    if (room.host < 0) room.stage = "closed";
+    passHostOn(room, ctx.seat);
   },
 };
 
 function joinRoom(ctx) {
   const { room, input } = ctx;
-  requireThat(
-    room.stage === "lobby",
-    "This match has already started. Ask the host for a new room.",
-  );
+  requireThat(room.stage !== "closed", "This match has ended.", 410);
   const name = validName(input.name);
-  const seat = room.members.findIndex((m) => !m);
-  requireThat(seat >= 0, "This room already has four players.", 409);
+  const playing = room.stage === "playing";
+  const seat = room.members.findIndex((m) => (playing ? m.open : !m));
+  requireThat(
+    seat >= 0,
+    playing
+      ? "This match has already started. Ask the host for a new room."
+      : "This room already has four players.",
+    409,
+  );
   requireThat(
     !room.members.some((m) => m?.name.toLowerCase() === name.toLowerCase()),
     "That name is taken at this table. Choose another.",
   );
-  room.members[seat] = { name, tokenHash: ctx.tokenHash, ready: false };
+  const member = { name, tokenHash: ctx.tokenHash, ready: playing };
   ctx.seat = seat;
+  if (playing) return seatMember(room, seat, member);
+  room.members[seat] = member;
   unready(room);
 }
 async function runSeatedAction(ctx) {
@@ -687,7 +723,7 @@ async function runSeatedAction(ctx) {
   );
   requireThat(
     room.stage !== "closed",
-    "This match ended because a player left. Create another room.",
+    "This match has ended. Create another room.",
     410,
   );
   requireThat(
