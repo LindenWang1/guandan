@@ -35,11 +35,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:demo
-      - run: mkdir _site && cp demo/guandan-demo.html _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: _site
+          path: demo/site
 
   deploy:
     needs: build

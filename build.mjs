@@ -1,6 +1,13 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import { clientFiles as files, contentType, isBinary } from "./assets.mjs";
+// Changes only when the file does, so a browser can keep its copy.
+const fingerprint = (file) =>
+  createHash("sha256")
+    .update(readFileSync("dist/" + file))
+    .digest("hex")
+    .slice(0, 16);
 const assets = Object.fromEntries(
   files.map((file) => [
     "/" + file,
@@ -8,6 +15,7 @@ const assets = Object.fromEntries(
       body: readFileSync("dist/" + file, isBinary(file) ? "base64" : "utf8"),
       type: contentType(file),
       base64: isBinary(file),
+      etag: `"${fingerprint(file)}"`,
     },
   ]),
 );

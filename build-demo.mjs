@@ -1,18 +1,44 @@
 import { build } from "esbuild";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { contentType } from "./assets.mjs";
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { clientFiles, contentType, isBinary } from "./assets.mjs";
 
-// A reproducible offline practice demo built from the same UI and engine as the website.
-const { outputFiles } = await build({
-  entryPoints: ["dist/app.js"],
+// AI practice without a server, built from the same interface and engine as the
+// website: one file you can open anywhere, and a site that loads in parts.
+const SITE = "demo/site/";
+const options = {
   bundle: true,
-  format: "iife",
+  minify: true,
   platform: "browser",
   target: "es2022",
-  write: false,
-});
-let html = readFileSync("dist/index.html", "utf8");
-// The page is one file, so its fonts and pictures are written into the styles.
+};
+const page = readFileSync("dist/index.html", "utf8").replace(
+  '<html lang="en">',
+  '<html lang="en" data-rooms="off">',
+);
+
+function buildSite() {
+  rmSync(SITE, { recursive: true, force: true });
+  mkdirSync(SITE, { recursive: true });
+  for (const file of clientFiles)
+    if (isBinary(file) || file.endsWith(".css"))
+      cpSync("dist/" + file, SITE + file);
+  writeFileSync(SITE + "index.html", page);
+  return build({
+    ...options,
+    entryPoints: ["dist/boot.js", "dist/review-worker.js"],
+    format: "esm",
+    splitting: true,
+    chunkNames: "[name]-[hash]",
+    outdir: SITE,
+  });
+}
+
 const dataURI = (file) =>
   `url(data:${contentType(file)};base64,${readFileSync("dist/" + file, "base64")})`;
 const inlineStyles = (file) =>
@@ -20,25 +46,32 @@ const inlineStyles = (file) =>
     /url\("?((?:art|fonts)\/[\w./-]+)"?\)/g,
     (_, asset) => dataURI(asset),
   );
-html = html.replace(
-  /<link[^>]+href="([\w-]+\.css)"[^>]*>/g,
-  (_, file) => "<style>" + inlineStyles(file) + "</style>",
-);
-html = html.replace(
-  /<script type="module" src="boot.js"><\/script>/,
-  () =>
-    "<script>" +
-    outputFiles[0].text.replace(/<\/script/gi, "<\\/script") +
-    "</script>",
-);
-html = html.replace(
-  'id="online-mode"',
-  'disabled title="Online rooms require the local or hosted server." id="online-mode"',
-);
-html = html.replace(
-  '<p id="practice-notice"',
-  '<p class="practice-notice">Offline Demo · AI Practice / 离线演示 · 人机练习</p><p id="practice-notice"',
-);
-mkdirSync("demo", { recursive: true });
-writeFileSync("demo/guandan-demo.html", html);
-console.log("Built demo/guandan-demo.html");
+async function buildSingleFile() {
+  const { outputFiles } = await build({
+    ...options,
+    entryPoints: ["dist/app.js"],
+    format: "iife",
+    // There is no second file to start a worker from; the review runs in the page.
+    logOverride: { "empty-import-meta": "silent" },
+    write: false,
+  });
+  const script = outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+  const html = page
+    .replace(
+      /<link[^>]+href="([\w-]+\.css)"[^>]*>/g,
+      (_, file) => "<style>" + inlineStyles(file) + "</style>",
+    )
+    .replace(
+      /<script type="module" src="boot.js"><\/script>/,
+      () => "<script>" + script + "</script>",
+    )
+    .replace(
+      '<p id="practice-notice"',
+      '<p class="practice-notice">Offline Demo · AI Practice / 离线演示 · 人机练习</p><p id="practice-notice"',
+    );
+  writeFileSync("demo/guandan-demo.html", html);
+}
+
+await buildSite();
+await buildSingleFile();
+console.log("Built demo/site/ and demo/guandan-demo.html");

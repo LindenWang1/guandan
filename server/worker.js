@@ -4,6 +4,11 @@ const bodyOf = (asset) =>
   asset.base64
     ? Uint8Array.from(atob(asset.body), (c) => c.charCodeAt(0))
     : asset.body;
+// A proxy that compresses a file marks its tag as weak: W/"…".
+const hasCurrentCopy = (request, asset) =>
+  (request.headers.get("If-None-Match") || "")
+    .split(/\s*,\s*/)
+    .some((tag) => tag.replace(/^W\//, "") === asset.etag);
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -12,8 +17,12 @@ export default {
       return new Response("Method not allowed", { status: 405 });
     const asset = assets[path === "/" ? "/index.html" : path];
     if (!asset) return new Response("Not found", { status: 404 });
-    return new Response(request.method === "HEAD" ? null : bodyOf(asset), {
+    const unchanged = hasCurrentCopy(request, asset);
+    const empty = unchanged || request.method === "HEAD";
+    return new Response(empty ? null : bodyOf(asset), {
+      status: unchanged ? 304 : 200,
       headers: {
+        ETag: asset.etag,
         "Content-Type": asset.type,
         "Cache-Control": asset.base64 ? "public, max-age=604800" : "no-cache",
         "X-Content-Type-Options": "nosniff",
