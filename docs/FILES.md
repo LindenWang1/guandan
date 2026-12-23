@@ -1,4 +1,4 @@
-# File Guide (Version 3.8)
+# File Guide (Version 3.9)
 
 ## Website (`dist/`)
 
@@ -7,7 +7,10 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `style.css` | Page structure, table layout, themes and responsive styles |
+| `index.html` | Page structure: the top bar, the table, your hand and the menus |
+| `style.css` | Colors, type, buttons, dialogs, the lobby and the table themes |
+| `table.css` | The full-screen table: seats, cards, your hand, Hand Review and every screen size |
+| `art/`, `fonts/` | The rendered table in two shapes and three felts; the Bricolage Grotesque and Geist typefaces |
 | `boot.js`, `app.js` | Startup recovery and the table interface for practice and online play |
 | `engine.js` | Shared rules: legal combinations, wild cards, bombs, tribute (with a record of each hand's tribute cards), levels; Beginner/Medium/Hard AI |
 | `expert-ai.js` | Expert AI: hand planning, played-card tracking, `DEFAULT_WEIGHTS`, tribute-return choice |
@@ -23,6 +26,7 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 | `practice-session.js`, `stats.js` | Saving practice games on the device; win statistics |
 | `played-history.js` | Played Cards review with player filters |
 | `card-counter.js` | The card counter at the top of Played Cards: how many of each rank, and of the wild hearts, you have not seen yet |
+| `hand-review.js`, `hand-review-ui.js` | Hand Review: replays a finished hand from your seat, compares your turns with Expert and shows the ones that mattered |
 | `daily-deal.js` | The Daily Deal: a hand dealt from the date, the same for everyone, against Expert; keeps your first finish each day |
 | `hand-groups.js`, `hand-group-ui.js` | Private card grouping and the Organize tools |
 | `hand-sort.js` | Sort orders, Stack by Rank, the bomb and straight-flush finders, Auto-Group |
@@ -52,6 +56,7 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 - `verify-release.mjs`: checks that the built Worker serves exactly the current files.
 - `ai/arena.mjs`: AI-vs-AI matches with mirrored deals (`pnpm arena`, or `node ai/arena.mjs expert hard 200`; `neural` is the Neural AI).
 - `ai/build-network.mjs`: writes `dist/neural-weights.js` from a network trained in [LindenWang1/guandan-model](https://github.com/LindenWang1/guandan-model).
+- `tools/render-table.py`: renders the lacquer table pictures in `dist/art/` (needs Python with NumPy and Pillow).
 - `.prettierignore`: keeps Prettier off the generated weights file.
 
 ## Tests
@@ -69,7 +74,7 @@ the Neural AI (`neural-ai.test.mjs`), and the AI players' emote reactions
 ## Docs
 
 - `DEPLOY.md`: running locally and deploying to Cloudflare.
-- `UPDATE-v3.8.md`: the latest changes. `UPDATE-v3.7.md`, `UPDATE-v3.6.md`, `UPDATE-v3.5.1.md`, `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
+- `UPDATE-v3.9.md`: the latest changes. `UPDATE-v3.8.md`, `UPDATE-v3.7.md`, `UPDATE-v3.6.md`, `UPDATE-v3.5.1.md`, `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
 - `screenshots/`: images used by the README and the earlier reviews.
 
 ## Not Committed

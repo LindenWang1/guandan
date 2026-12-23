@@ -9,7 +9,7 @@ neural network that taught itself the game by self-play.
 
 **Play Now (Practice vs. AI):** https://lindenwang1.github.io/guandan/
 
-![A hand in progress: tribute tags beside each seat, a bomb with a wild card on the table, and the full hand in one row](docs/screenshots/v3.5-table.png)
+![A hand in progress on the lacquer table: two tubes on the felt, one beating the other with a wild card, and the full hand in one row](docs/screenshots/v3.9-table.png)
 
 ## Results: The AI Ladder
 
@@ -51,6 +51,9 @@ of hearts is wild. The full rules are in the game under **How to Play**.
 - **Daily Deal.** One hand a day dealt from the date, so everyone gets the same cards
   against three Expert players, the way duplicate deals work in tournament play. Your
   first finish of the day counts, and Copy Result shares it.
+- **Hand Review.** After a practice hand, see which of your turns decided it. Expert
+  looks at each turn, and where it would have played something else, both choices are
+  played out many times with the cards you couldn't see dealt at random.
 - **Learn to Play.** A nine-lesson interactive tutorial with real cards: combinations,
   beating the table, runs, wild cards, bombs, tribute and levels, checked by the same
   rules engine the game uses.
@@ -71,6 +74,8 @@ of hearts is wild. The full rules are in the game under **How to Play**.
   seat, a card counter (记牌器) showing which ranks are still out, hints, keyboard
   shortcuts, sound cues, three table themes, a dealing animation, and place medals. The table and a full hand fit on one laptop screen.
   Reduced-motion settings are respected.
+
+![Hand Review: every turn of a hand marked against Expert, with one turn laid out](docs/screenshots/v3.9-hand-review.png)
 
 ![Online lobby with AI players in open seats](docs/screenshots/v3-online-lobby-ai.png)
 
@@ -177,7 +182,7 @@ server/            online room API (rooms.js), Cloudflare Worker entry, local SQ
 ai/arena.mjs       AI vs AI matches with mirrored deals
 ai/build-network.mjs  writes dist/neural-weights.js from a trained network
 db/, drizzle/      database schema and migrations
-*.test.mjs         129 automated tests
+*.test.mjs         151 automated tests
 docs/              deployment guide, file guide, earlier changelog, review notes, screenshots
 .github/workflows/ ci.yml (tests) and pages.yml (practice site)
 ```
@@ -189,4 +194,7 @@ docs/              deployment guide, file guide, earlier changelog, review notes
 
 ## License
 
-MIT (see `LICENSE`).
+MIT (see `LICENSE`). The Bricolage Grotesque and Geist typefaces in `dist/fonts/` are
+under the SIL Open Font License 1.1 (https://openfontlicense.org): Copyright 2022 The
+Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage) and
+Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font).
