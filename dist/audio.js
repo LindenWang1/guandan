@@ -1,56 +1,143 @@
-// Short synthesized cues: no downloads, looping soundtrack, or background audio.
+// The sounds of the table, made on the spot: cards snapping onto felt, a
+// knuckle on wood for a pass, plucked strings for your turn. No downloads and
+// no background music. Each cue is a list of voices; times are in seconds and
+// levels run from 0 to 1.
 
-export const cueNotes = Object.freeze({
-  select: [[620, 0, 0.045, 0.018]],
-  card: [
-    [220, 0, 0.07, 0.045],
-    [160, 0.035, 0.08, 0.025],
-  ],
-  turn: [
-    [659, 0, 0.16, 0.055],
-    [880, 0.12, 0.22, 0.045],
-  ],
-  bomb: [
-    [130, 0, 0.22, 0.06],
-    [196, 0.07, 0.2, 0.04],
-    [262, 0.14, 0.22, 0.035],
-  ],
-  win: [
-    [523, 0, 0.22, 0.05],
-    [659, 0.12, 0.22, 0.045],
-    [784, 0.24, 0.3, 0.04],
-  ],
+const PENTATONIC = [293.66, 329.63, 392, 440, 523.25, 587.33, 783.99];
+const pluck = (note, at, level) => ({
+  voice: "pluck",
+  hz: PENTATONIC[note],
+  at,
+  level,
 });
-export function playCue(audio, kind, volume = 50) {
-  if (audio?.state !== "running" || !Number.isFinite(volume) || volume <= 0)
-    return false;
-  const notes = cueNotes[kind];
-  if (!notes) return false;
-  for (const [hz, delay, duration, level] of notes) {
-    const start = audio.currentTime + delay;
-    const oscillator = audio.createOscillator(),
-      gain = audio.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(hz, start);
-    if (kind === "card")
-      oscillator.frequency.exponentialRampToValueAtTime(
-        hz * 0.55,
-        start + duration,
-      );
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(
-      (level * Math.min(100, volume)) / 100,
-      start + 0.009,
-    );
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    oscillator.connect(gain);
-    gain.connect(audio.destination);
+const snap = (at, level, hz = 2600) => ({
+  voice: "noise",
+  hz,
+  at,
+  level,
+  length: 0.05,
+});
+const thump = (at, level, from, to, length) => ({
+  voice: "thump",
+  at,
+  level,
+  from,
+  to,
+  length,
+});
+const knock = (at, level) => [
+  thump(at, level, 310, 170, 0.07),
+  { ...snap(at, level * 0.35, 900), length: 0.025 },
+];
+const riffle = Array.from({ length: 27 }, (_, i) =>
+  snap(i * 0.036, 0.24 + (i % 3) * 0.06, 2200 + ((i * 7) % 5) * 260),
+);
+
+export const cues = Object.freeze({
+  select: [{ ...snap(0, 0.22, 3400), length: 0.022 }],
+  card: [snap(0, 0.42), thump(0.004, 0.3, 190, 90, 0.09)],
+  pass: [...knock(0, 0.3), ...knock(0.13, 0.22)],
+  turn: [pluck(3, 0, 0.3), pluck(5, 0.11, 0.26)],
+  deal: riffle,
+  bomb: [
+    snap(0, 0.6, 1500),
+    thump(0, 0.95, 150, 34, 0.75),
+    { voice: "noise", hz: 240, at: 0.02, level: 0.7, length: 0.6 },
+    pluck(0, 0.1, 0.24),
+    pluck(4, 0.16, 0.2),
+  ],
+  win: [0, 2, 3, 4, 5, 6].map((note, i) => pluck(note, i * 0.1, 0.32)),
+});
+
+// Leaves room for a bomb and a win to ring out together without clipping.
+const HEADROOM = 0.55;
+const NOISE_SECONDS = 1;
+const PLUCK_SECONDS = 1.4;
+// Noise and plucked strings are worked out once for each audio context.
+const buffers = new WeakMap();
+function cached(audio, key, make) {
+  if (!buffers.has(audio)) buffers.set(audio, new Map());
+  const made = buffers.get(audio);
+  if (!made.has(key)) made.set(key, make());
+  return made.get(key);
+}
+function bufferOf(audio, seconds, fill) {
+  const length = Math.floor(audio.sampleRate * seconds);
+  const buffer = audio.createBuffer(1, length, audio.sampleRate);
+  fill(buffer.getChannelData(0));
+  return buffer;
+}
+const whiteNoise = (audio) =>
+  cached(audio, "noise", () =>
+    bufferOf(audio, NOISE_SECONDS, (data) => {
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }),
+  );
+// A burst of noise circling a short delay settles into a plucked string.
+const string = (audio, hz) =>
+  cached(audio, hz, () =>
+    bufferOf(audio, PLUCK_SECONDS, (data) => {
+      const period = Math.round(audio.sampleRate / hz);
+      let last = 0;
+      for (let i = 0; i < data.length; i++) {
+        const fresh = i < period;
+        const now = fresh ? Math.random() * 2 - 1 : data[i - period];
+        data[i] = fresh ? (now + last) / 2 : 0.996 * (0.5 * now + 0.5 * last);
+        last = fresh ? now : data[i - period];
+      }
+    }),
+  );
+
+function playBuffer(audio, buffer, start, length) {
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.start(start);
+  source.stop(start + length);
+  return source;
+}
+// Each voice returns the nodes from its source to its last filter.
+const VOICES = {
+  pluck: (audio, { hz }, start) => [
+    playBuffer(audio, string(audio, hz), start, PLUCK_SECONDS),
+  ],
+  noise: (audio, { hz, length }, start) => {
+    const filter = audio.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = hz;
+    filter.Q.value = 0.8;
+    return [playBuffer(audio, whiteNoise(audio), start, length + 0.02), filter];
+  },
+  thump: (audio, { from, to, length }, start) => {
+    const oscillator = audio.createOscillator();
+    oscillator.frequency.setValueAtTime(from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(to, start + length);
     oscillator.start(start);
-    oscillator.stop(start + duration + 0.01);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      gain.disconnect();
-    };
-  }
+    oscillator.stop(start + length + 0.02);
+    return [oscillator];
+  },
+};
+function sing(audio, note, start, volume) {
+  const nodes = VOICES[note.voice](audio, note, start);
+  const gain = audio.createGain();
+  const length = note.length ?? PLUCK_SECONDS;
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(note.level * volume, start + 0.002);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  const chain = [...nodes, gain];
+  chain.reduce((from, to) => (from.connect(to), to));
+  gain.connect(audio.destination);
+  nodes[0].onended = () => chain.forEach((node) => node.disconnect());
+}
+export function playCue(audio, kind, volume = 50, delay = 0) {
+  if (audio?.state !== "running" || !(volume > 0)) return false;
+  const notes = Object.hasOwn(cues, kind) && cues[kind];
+  if (!notes) return false;
+  for (const note of notes)
+    sing(
+      audio,
+      note,
+      audio.currentTime + delay + note.at,
+      (HEADROOM * Math.min(100, volume)) / 100,
+    );
   return true;
 }

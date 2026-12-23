@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, chooseAI, moves } from "./dist/engine.js";
-import { preferences, soundEvent } from "./dist/preferences.js";
+import { preferences, soundEvents } from "./dist/preferences.js";
 import { handleRooms, RoomStore } from "./server/rooms.js";
 import { localDB } from "./server/local-db.mjs";
 import { OnlineRoom } from "./dist/online.js";
@@ -293,13 +293,30 @@ test("preferences reject invalid saved values and sound cues do not replay on po
   assert.equal(p.value.theme, "midnight");
   p.set("sound", "bad");
   assert.equal(p.value.sound, "on");
-  const a = { context: "a:1", plays: 0, myTurn: false, ended: false };
-  assert.equal(soundEvent(null, a), null);
-  assert.equal(soundEvent(a, { ...a, myTurn: true }), "turn");
-  assert.equal(soundEvent(a, { ...a, plays: 1 }), "card");
-  assert.equal(soundEvent(a, { ...a, ended: true, won: true }), "win");
-  assert.equal(soundEvent(a, a), null);
-  assert.equal(soundEvent(a, { ...a, context: "a:2", myTurn: true }), null);
+  const a = {
+    table: "a",
+    context: "a:1",
+    plays: 0,
+    passes: 0,
+    myTurn: false,
+    ended: false,
+  };
+  assert.deepEqual(soundEvents(null, a), []);
+  assert.deepEqual(soundEvents(a, a), []);
+  assert.deepEqual(soundEvents(a, { ...a, myTurn: true }), ["turn"]);
+  assert.deepEqual(soundEvents(a, { ...a, passes: 1 }), ["pass"]);
+  assert.deepEqual(soundEvents(a, { ...a, plays: 1, myTurn: true }), [
+    "card",
+    "turn",
+  ]);
+  assert.deepEqual(
+    soundEvents(a, { ...a, plays: 1, bomb: true, ended: true, won: true }),
+    ["bomb", "win"],
+  );
+  const nextHand = { ...a, context: "a:2", fresh: true };
+  assert.deepEqual(soundEvents(a, nextHand), ["deal"]);
+  assert.deepEqual(soundEvents(a, { ...nextHand, fresh: false }), []);
+  assert.deepEqual(soundEvents(a, { ...nextHand, table: "b" }), []);
   for (const e of Object.values(EMOTES))
     assert.notEqual(translate(e.label, "zh-CN"), e.label);
 });

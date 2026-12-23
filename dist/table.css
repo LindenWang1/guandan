@@ -21,6 +21,11 @@
   --table-art-tall: url("art/table-tall-jade.webp");
   --header-h: 60px;
   --table-min: 330px;
+  --wall-art: url("art/room-wall-wide.webp");
+  /* How far down the window the table's far rim sits before a hand. */
+  --rim: 58dvh;
+  --sink: 24%;
+  --camera: 1000ms cubic-bezier(0.6, 0, 0.15, 1);
 }
 :root[data-theme="midnight"] {
   --table-art: url("art/table-wide-midnight.webp");
@@ -29,6 +34,51 @@
 :root[data-theme="plum"] {
   --table-art: url("art/table-wide-plum.webp");
   --table-art-tall: url("art/table-tall-plum.webp");
+}
+
+/* ---------- The teahouse ---------- */
+
+/* A wall with a moon window above, a moonlit floor below. Before a hand you
+   face the wall; when the cards come out the camera tilts down to the table. */
+.room {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  background: #0a0504;
+}
+.room > * {
+  position: absolute;
+  inset: 0;
+}
+.room-wall {
+  background: var(--wall-art) 50% 0 / cover no-repeat;
+}
+.room-floor {
+  background: url("art/room-floor.webp") 50% 50% / cover no-repeat;
+  translate: 0 100%;
+}
+[data-scene="table"] .room-wall {
+  translate: 0 -100%;
+}
+[data-scene="table"] .room-floor {
+  translate: 0 0;
+}
+/* The name stands behind the table, so the rim covers its feet. */
+.wordmark {
+  position: absolute;
+  bottom: calc(100dvh - var(--rim));
+  left: 50%;
+  margin: 0;
+  translate: -50% var(--sink);
+  color: #fbeed3;
+  font: 800 min(23vw, 40dvh) / 0.74 var(--font-display);
+  text-shadow: 0 0.03em 0.12em #1a0a06b3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-settled] .room > * {
+    transition: translate var(--camera);
+  }
 }
 
 /* ---------- Cards ---------- */
@@ -131,12 +181,19 @@ html[data-back="stars"] .card-back {
   position: relative;
   z-index: 20;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns:
+    minmax(max-content, 1fr) minmax(0, auto)
+    minmax(max-content, 1fr);
   align-items: center;
   gap: 14px;
   min-height: var(--header-h);
   padding: 0 max(18px, env(safe-area-inset-right)) 0
     max(18px, env(safe-area-inset-left));
+}
+.table-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 .brand {
   display: flex;
@@ -179,13 +236,14 @@ html[data-back="stars"] .card-back {
 }
 .team-score {
   display: grid;
-  grid-template: "title level" auto "names level" auto / auto auto;
+  grid-template: "title level" auto "names level" auto / minmax(0, 1fr) auto;
+  min-width: 0;
   align-items: center;
   column-gap: 12px;
   text-align: end;
 }
 .team-score.opponents {
-  grid-template: "level title" auto "level names" auto / auto auto;
+  grid-template: "level title" auto "level names" auto / auto minmax(0, 1fr);
   text-align: start;
 }
 .team-title {
@@ -270,7 +328,7 @@ button.quiet:hover:not(:disabled) {
   --edge: transparent;
   background: #ffffff12;
 }
-button.quiet[aria-pressed="true"]:not(.language-toggle),
+button.quiet[aria-pressed="true"]:not(.language-toggle, .sound-toggle),
 button.quiet[aria-expanded="true"] {
   background: #ffffff1a;
 }
@@ -608,9 +666,98 @@ button.bomb-label {
   font-weight: 600;
 }
 
+/* The climb from 2 to Ace, your team above the steps and theirs below. */
+.climb {
+  position: relative;
+  width: min(100%, 27rem);
+  padding-block: 18px;
+}
+.climb ol {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.climb li {
+  padding-block: 5px;
+  border-radius: 4px;
+  background: #0000003d;
+  color: var(--felt-text);
+  font: 600 0.8125rem/1.2 var(--font-display);
+}
+.climb li.reached {
+  background: #00000070;
+  color: var(--ink);
+}
+.climb li:last-child {
+  background: var(--gold);
+  color: var(--card-black);
+  text-shadow: none;
+}
+.climb-token {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  width: 20px;
+  height: 14px;
+  margin-left: -10px;
+  background: var(--team);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.climb-token[data-team="a"] {
+  top: 0;
+}
+.climb-token[data-team="b"] {
+  bottom: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* A bomb lights the felt and throws embers. */
+.bomb-flash {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  pointer-events: none;
+}
+.bomb-flash > *,
+.bomb-flash::before {
+  grid-area: 1 / 1;
+}
+.bomb-flash::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(
+    ellipse 46% 60% at 50% 50%,
+    #ffd98ab3,
+    #e0662a59 42%,
+    transparent 72%
+  );
+  opacity: 0;
+  animation: bomb-flash 620ms 190ms var(--ease-out);
+}
+@keyframes bomb-flash {
+  0% {
+    opacity: 1;
+  }
+}
+.bomb-flash i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffd27a;
+  box-shadow: 0 0 10px 2px #ff8a3c;
+  opacity: 0;
+}
+
 /* ---------- Seats ---------- */
 
 .player {
+  --token: 58px;
   position: absolute;
   z-index: 2;
   display: grid;
@@ -619,7 +766,7 @@ button.bomb-label {
 .player.north {
   top: calc(var(--art-top) + var(--art-h) * 0.1);
   left: 50%;
-  translate: -50% -78%;
+  translate: -50% -66%;
 }
 .player.west,
 .player.east {
@@ -645,7 +792,35 @@ button.bomb-label {
   display: grid;
   height: clamp(58px, 11cqh, 84px);
   aspect-ratio: 58 / 82;
-  margin-bottom: -16px;
+  margin-bottom: calc(var(--token) * -0.6);
+}
+/* Each seat has a piece of its own: a cash coin, porcelain, jade, cinnabar. */
+.seat-token {
+  z-index: 1;
+  width: var(--token);
+  height: var(--token);
+  margin-bottom: calc(var(--token) * -0.22);
+  border-radius: 50%;
+  background: var(--token-art) center / contain no-repeat;
+  filter: drop-shadow(0 3px 4px #000a);
+  transition: box-shadow 200ms var(--ease-out);
+}
+.south {
+  --token-art: url("art/token-coin.webp");
+}
+.east {
+  --token-art: url("art/token-river.webp");
+}
+.north {
+  --token-art: url("art/token-jade.webp");
+}
+.west {
+  --token-art: url("art/token-lotus.webp");
+}
+.player.active .seat-token {
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 0 24px 4px var(--gold-50);
 }
 .seat-fan .card-back {
   grid-area: 1 / 1;
@@ -870,6 +1045,10 @@ button.bomb-label {
 }
 .card.unavailable {
   background: #a79f93;
+}
+/* Cards that cannot answer the play on the table step back. */
+.card.idle:not(.selected) {
+  filter: brightness(0.76) saturate(0.8);
 }
 .card:focus-visible {
   outline: 3px solid var(--focus);
@@ -1190,13 +1369,50 @@ button.bomb-label {
     anchor-name: --hand-panel;
   }
 
-  main:has(#board:not([hidden])) ~ #toast {
+  [data-scene="table"] main ~ #toast {
     bottom: calc(anchor(--hand-panel top) + 12px);
   }
 }
+
+/* ---------- Before a hand ---------- */
+
 /* No score to show until the players sit down. */
-body:has(#lobby:not([hidden])) :is(.score-strip, #played-btn) {
+[data-scene="title"] .score-strip {
   visibility: hidden;
+}
+[data-scene="title"]
+  :is(.player, .hand-panel, #played-btn, #takeback-btn, .last-action:empty) {
+  display: none;
+}
+[data-scene="title"] #board {
+  grid-template: minmax(var(--table-min), 1fr) / minmax(0, 1fr);
+}
+[data-scene="title"] .table > * {
+  --art-w: max(100cqw, 900px);
+  --art-top: calc(var(--rim) - var(--header-h));
+}
+[data-scene="title"] .table {
+  overflow-y: clip;
+}
+[data-scene="title"] .table-stage {
+  top: calc(var(--art-top) - 30px);
+  bottom: 14px;
+  left: 16px;
+  width: auto;
+  right: 16px;
+  height: auto;
+}
+[data-scene="title"] #toast {
+  bottom: 24px;
+}
+/* The invitation clears away as the camera moves, and the seats and your hand
+   wait for the table to arrive. */
+:is(.table-stage, .player, .hand-panel) {
+  transition: opacity 250ms var(--ease-out);
+}
+[data-scene="table"] .table[data-phase="ready"] :is(.table-stage, .player),
+[data-scene="table"] .table[data-phase="ready"] ~ .hand-panel {
+  opacity: 0;
 }
 
 /* ---------- Hand Review ---------- */
@@ -1384,9 +1600,6 @@ dialog:has(#hand-review) {
   .team-score small {
     max-width: 9rem;
   }
-  .top-bar {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  }
 }
 @media (max-width: 1180px) {
   .top-bar .team-score small,
@@ -1397,7 +1610,7 @@ dialog:has(#hand-review) {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1120px) {
   .action-bar {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 12px;
@@ -1414,6 +1627,9 @@ dialog:has(#hand-review) {
   (max-width: 920px) and (orientation: portrait) {
   :root {
     --header-h: 54px;
+    --wall-art: url("art/room-wall-tall.webp");
+    --rim: 47dvh;
+    --sink: 74%;
   }
   .top-bar {
     gap: 8px;
@@ -1474,6 +1690,27 @@ dialog:has(#hand-review) {
   }
   .table-surface {
     background-image: var(--table-art-tall);
+  }
+  .room-wall {
+    background-size: 100% auto;
+  }
+  .wordmark {
+    font-size: 23vw;
+  }
+  [data-scene="title"] .table > * {
+    --art-w: 124cqw;
+  }
+  [data-scene="title"] .start-actions {
+    width: min(72cqw, 26rem);
+  }
+  .welcome-line {
+    max-width: 66cqw;
+  }
+  [data-scene="table"] .sound-toggle {
+    display: none;
+  }
+  .player {
+    --token: 40px;
   }
   .table-stage {
     top: calc(var(--art-top) + var(--art-h) * 0.21);
@@ -1626,7 +1863,12 @@ dialog:has(#hand-review) {
     font-size: 1.125rem;
   }
   .table-title.match-won {
-    font-size: 1.625rem;
+    font-size: 1.375rem;
+    white-space: nowrap;
+  }
+  /* The seats already show who finished where. */
+  .table-stage:has(.climb) .last-action {
+    display: none;
   }
   .table[data-phase="ready"] .last-action {
     display: none;
@@ -1651,7 +1893,7 @@ dialog:has(#hand-review) {
     padding-inline: 10px;
     font-size: 0.875rem;
   }
-  .start-actions .gold-btn {
+  .start-actions :is(.gold-btn, #start-btn) {
     flex-basis: 100%;
   }
   .welcome-hand .card {
@@ -1676,6 +1918,12 @@ dialog:has(#hand-review) {
     font-size: 0.75rem;
   }
 }
+/* Phones keep results below the players at each side. */
+@media (max-width: 760px) and (min-height: 521px) {
+  .table-center:has(.climb) {
+    align-self: end;
+  }
+}
 /* Tall phones have room for two rows of columns, so every suit shows. */
 @media (max-width: 760px) and (min-height: 780px) {
   .hand.stacked {
@@ -1697,7 +1945,13 @@ dialog:has(#hand-review) {
   .table-title.match-won {
     font-size: 1.25rem;
   }
+  .table-title:has(~ .climb) {
+    max-width: 8.5rem;
+    white-space: normal;
+  }
   .table-subtitle:has(~ .start-actions),
+  .level-results:has(~ .climb),
+  .welcome-line,
   .table-stage:has(.start-actions) .last-action {
     display: none;
   }
@@ -1710,7 +1964,7 @@ dialog:has(#hand-review) {
   :root {
     --table-min: 300px;
   }
-  .brand,
+  .table-identity,
   .emote-control #emote-toggle > span {
     display: none;
   }
@@ -1752,11 +2006,22 @@ dialog:has(#hand-review) {
   }
 }
 
+/* Short windows leave the finishing order to the seats. */
+@media (max-height: 760px) {
+  .table-stage:has(.climb) .last-action {
+    display: none;
+  }
+  .table-center:has(.climb) {
+    gap: 5px;
+  }
+}
+
 /* A phone held sideways: everything thins out so the hand stays on screen. */
 @media (max-height: 520px) and (orientation: landscape) {
   :root {
     --header-h: 44px;
     --table-min: 150px;
+    --rim: 52dvh;
   }
   .top-bar {
     padding-block: 0;
@@ -1781,6 +2046,8 @@ dialog:has(#hand-review) {
   .table[data-phase="ready"] .player.south,
   #round,
   .seat-fan,
+  .seat-token,
+  .climb,
   .welcome-hand,
   .table[data-phase="ready"] .last-action {
     display: none;
@@ -1799,12 +2066,13 @@ dialog:has(#hand-review) {
   .start-actions {
     gap: 6px 8px;
     width: max-content;
-    margin-top: 2px;
+    margin-top: 7px;
   }
   .table[data-phase="ready"] .start-actions {
     max-width: 20rem;
   }
   .table-title + .table-subtitle:has(~ .start-actions),
+  .welcome-line,
   .table-stage:has([data-action="see-results"]) .last-action {
     display: none;
   }
@@ -1871,6 +2139,9 @@ dialog:has(#hand-review) {
   }
   :is(.west, .east) .nameplate b {
     max-width: 4.5rem;
+  }
+  [data-scene="title"] .table-stage {
+    top: calc(var(--art-top) + 34px);
   }
   /* Beside the far seat, where they cannot cover the cards. */
   .north .seat-play {

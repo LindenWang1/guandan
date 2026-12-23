@@ -124,7 +124,54 @@ export function flyPlayIn(cards, origins, fromScale, bomb = false) {
       easing: SETTLE,
     });
   });
-  if (bomb && cards[0]) bombRing(cards[0].parentElement);
+  if (bomb && cards[0]) bombLands(cards[0].parentElement);
+}
+
+const IMPACT = FLY_IN * 0.6;
+const SPARKS = 22;
+// The table jolts, the felt lights up and embers scatter as a bomb hits it.
+function bombLands(pile) {
+  bombRing(pile);
+  const table = pile.closest(".table");
+  if (!table) return;
+  jolt(table);
+  const flash = document.createElement("span");
+  flash.className = "bomb-flash";
+  flash.setAttribute("aria-hidden", "true");
+  const sparks = Array.from({ length: SPARKS }, () => {
+    const spark = document.createElement("i");
+    flash.append(spark);
+    return spark;
+  });
+  table.append(flash);
+  sparks.forEach(scatter);
+  setTimeout(() => flash.remove(), IMPACT + 1200);
+}
+const JOLT = [0, 7, -5, 3, -2, 1, 0];
+function jolt(table) {
+  for (const part of table.querySelectorAll(".table-surface, .player, .trick"))
+    part.animate(
+      { transform: JOLT.map((y) => `translateY(${y}px)`) },
+      { duration: 380, delay: IMPACT, easing: "ease-out", composite: "add" },
+    );
+}
+function scatter(spark, i) {
+  const angle = (i / SPARKS) * Math.PI * 2 + Math.random() * 0.4;
+  const reach = 120 + Math.random() * 190;
+  const x = Math.cos(angle) * reach * 1.5,
+    y = Math.sin(angle) * reach * 0.6;
+  spark.animate(
+    [
+      { translate: "0 0", scale: 1.6, opacity: 1 },
+      { translate: `${x * 0.8}px ${y - 50}px`, opacity: 1, offset: 0.5 },
+      { translate: `${x}px ${y + 16}px`, scale: 0.3, opacity: 0 },
+    ],
+    {
+      duration: 620 + Math.random() * 420,
+      delay: IMPACT,
+      easing: EASE_OUT,
+    },
+  );
 }
 
 // A gold ring spreads from under a bomb once its cards have landed.
@@ -138,8 +185,29 @@ function bombRing(pile) {
       { scale: 0.25, opacity: 1 },
       { scale: 1.5, opacity: 0 },
     ],
-    { duration: 700, delay: FLY_IN * 0.6, easing: EASE_OUT, fill: "backwards" },
+    { duration: 700, delay: IMPACT, easing: EASE_OUT, fill: "backwards" },
   ).onfinish = () => ring.remove();
+}
+
+// The camera settles: the table glides from where it stood in one scene to
+// where it stands in the next.
+export const GLIDE = 1000;
+export function glideTable(surface, changeScene) {
+  const was = surface.getBoundingClientRect();
+  changeScene();
+  const now = surface.getBoundingClientRect();
+  if (reducedMotion() || !was.width || !now.width) return;
+  surface.animate(
+    [
+      {
+        transformOrigin: "0 0",
+        translate: `${was.left - now.left}px ${was.top - now.top}px`,
+        scale: `${was.width / now.width} ${was.height / now.height}`,
+      },
+      { transformOrigin: "0 0", translate: "0 0", scale: "1 1" },
+    ],
+    { duration: GLIDE, easing: "cubic-bezier(0.6, 0, 0.15, 1)" },
+  );
 }
 
 // Where each card of the hand sits now, keyed by card id.

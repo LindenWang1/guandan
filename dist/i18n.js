@@ -356,7 +356,15 @@ export const messages = {
   "You’re out. Cheer on your partner.": "你已出完手牌，为搭档加油！",
   "27 cards to begin": "起手 27 张",
   "108 Cards · 4 Players · 2 Teams": "108 张牌 · 4 位玩家 · 2 支队伍",
-  "A good hand. A better partnership.": "好牌在手，默契在心。",
+  "Nothing in your hand beats this, so it’s a pass.":
+    "手里没有能压过的牌，这轮就不出吧。",
+  "Dim Cards That Can’t Play": "调暗不能出的牌",
+  "When there is a play to beat, the cards that could beat it stay bright.":
+    "需要压牌时，能用上的牌保持明亮。",
+  "Pass for Me When Nothing Beats It": "压不过时自动不出",
+  "AI Practice only. You still have a moment to see the play.":
+    "仅限人机练习。自动不出前会留时间让你看清桌上的牌。",
+  Sound: "音效",
   "Deal a Practice Hand": "开始练习",
   "Take your seat. Your partner is across the table.":
     "请入座，你的搭档就在对面。",
@@ -701,6 +709,10 @@ export function combo(text) {
 const ordinal = (s) =>
   ({ "1st": "头游", "2nd": "二游", "3rd": "三游", "4th": "末游" })[s] || s;
 const patterns = [
+  [
+    /^You have won (\d+) of (\d+) practice matches\.$/,
+    (_, won, played) => `你已赢下 ${played} 场练习赛中的 ${won} 场。`,
+  ],
   [
     /^(.+) played (.+)\.$/,
     (_, who, move) => `${messages[who] || who}出 ${combo(move)}。`,

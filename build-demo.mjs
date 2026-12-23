@@ -11,6 +11,8 @@ import { clientFiles, contentType, isBinary } from "./assets.mjs";
 // AI practice without a server, built from the same interface and engine as the
 // website: one file you can open anywhere, and a site that loads in parts.
 const SITE = "demo/site/";
+// Everything else in the list is script, and goes into the bundles.
+const AS_THEY_ARE = /\.css$|\.webmanifest$|^sw\.js$/;
 const options = {
   bundle: true,
   minify: true,
@@ -26,7 +28,7 @@ function buildSite() {
   rmSync(SITE, { recursive: true, force: true });
   mkdirSync(SITE, { recursive: true });
   for (const file of clientFiles)
-    if (isBinary(file) || file.endsWith(".css"))
+    if (isBinary(file) || AS_THEY_ARE.test(file))
       cpSync("dist/" + file, SITE + file);
   writeFileSync(SITE + "index.html", page);
   return build({
@@ -57,6 +59,7 @@ async function buildSingleFile() {
   });
   const script = outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
   const html = page
+    .replace(/<link rel="manifest"[^>]*>/, "")
     .replace(
       /<link[^>]+href="([\w-]+\.css)"[^>]*>/g,
       (_, file) => "<style>" + inlineStyles(file) + "</style>",

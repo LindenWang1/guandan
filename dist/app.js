@@ -22,6 +22,8 @@ import { createHandReview } from "./hand-review-ui.js";
 import { playFeedback } from "./play-feedback.js";
 import { combinationsHTML, explainSelection } from "./combinations.js";
 import { confettiOver } from "./celebration.js";
+import { climbHTML, placeClimbers } from "./climb.js";
+import { answersIn } from "./answers.js";
 import { hintOptions } from "./hint.js";
 import { createTableNews } from "./table-news.js";
 import { showRules } from "./rules.js";
@@ -45,7 +47,10 @@ import {
   dealDuration,
   dealToTable,
   flyPlayIn,
+  GLIDE,
   glideHand,
+  glideTable,
+  reducedMotion,
 } from "./table-motion.js";
 import { installCardSwipe } from "./card-swipe.js";
 import { dealReaction, reactionTo, REACTION_DELAY } from "./table-reactions.js";
@@ -237,6 +242,19 @@ function tributeMarker(p) {
   if (!parts.length) return tributeLabel("No Tribute");
   return parts.map(tributeCardHTML).join("");
 }
+// Your answers to the play on the table, worked out once for each turn.
+let answered = { key: "" };
+function yourAnswers() {
+  if (!canPlay() || !game.trick) return { none: false, idle: new Set() };
+  const key = `${handContext()}:${playsMade()}:${game.passes}`;
+  if (answered.key !== key)
+    answered = {
+      key,
+      ...answersIn(game.hands[0], game.level, game.trick.move),
+    };
+  return answered;
+}
+const nothingBeats = () => yourAnswers().none;
 const selectedCards = () => game.hands[0].filter((c) => selected.has(c.id));
 function legalSelection() {
   if (!selected.size) return [];
@@ -394,8 +412,35 @@ function render() {
   const lobby = mode === "online" && room?.stage === "lobby";
   $("lobby").hidden = !lobby;
   $("board").hidden = lobby;
+  setScene(sceneNow(lobby));
   if (lobby) renderLobby();
   else renderBoard();
+}
+// Before a hand you face the moon window; to play, you look down at the table.
+// The page opens on the right scene without any travel.
+function openOn(scene) {
+  document.body.dataset.scene = scene;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => (document.body.dataset.settled = "")),
+  );
+}
+const sceneNow = (lobby) => {
+  // Mid-action the camera is already on its way.
+  if (busy) return document.body.dataset.scene;
+  return lobby || game.phase === "ready" ? "title" : "table";
+};
+function setScene(scene) {
+  if (!("settled" in document.body.dataset)) return openOn(scene);
+  if (document.body.dataset.scene === scene) return;
+  glideTable(document.querySelector(".table-surface"), () => {
+    document.body.dataset.scene = scene;
+  });
+}
+async function takeYourSeat() {
+  if (document.body.dataset.scene === "table") return;
+  setScene("table");
+  if (!reducedMotion())
+    await new Promise((resolve) => setTimeout(resolve, GLIDE));
 }
 function renderModeChrome() {
   const online = mode === "online",
@@ -666,9 +711,17 @@ function renderResult(center) {
   const result = game.result;
   if (game.daily) return renderDailyResult(center, result);
   center.innerHTML = `<p class="table-title${result.gameWon ? " match-won" : ""}">${winnerLine(result)}</p><p class="table-subtitle">${resultSubtitle(result)}</p>${levelSummary(result)}<div class="start-actions">${nextHandHTML(result)}${reviewButtonHTML()}${result.gameWon ? '<button data-action="scoreboard">Scoreboard</button>' : ""}</div>`;
+  walkTheClimb(center.querySelector(".climb"), result);
   celebrate(result);
   $("last-action").textContent = finishingOrder(result);
   status(resultStatus(result));
+}
+// The tokens walk once per hand; a redraw finds them already in place.
+let climbedFor = null;
+function walkTheClimb(climb, result) {
+  const fresh = climbedFor !== finalPlayKey() && !reducedMotion();
+  climbedFor = finalPlayKey();
+  placeClimbers(climb, game.levels, fresh ? result.levelsBefore : null);
 }
 function celebrate(result) {
   const yours = result.gameWon && result.winner === 0 && !room?.spectator;
@@ -732,13 +785,17 @@ function renderOpenLead(center) {
   $("last-action").textContent =
     `Level Team: ${game.declarer === 0 ? "Your Team" : "Opponents"} · Level ${rankName(game.level)}`;
 }
+const leadStatus = () =>
+  isLearning()
+    ? "You have the lead. Play any combination; low cards are a good start."
+    : "Your lead. Play any legal combination.";
 function playingStatus() {
   if (game.turn !== 0)
     return `${playerName(game.turn)} ${mode === "online" ? "is up." : "is thinking…"}`;
-  if (!game.trick)
-    return isLearning()
-      ? "You have the lead. Play any combination; low cards are a good start."
-      : "Your lead. Play any legal combination.";
+  return game.trick ? answerStatus() : leadStatus();
+}
+function answerStatus() {
+  if (nothingBeats()) return "Nothing in your hand beats this, so it’s a pass.";
   if (game.trick.player === 2 && !room?.spectator)
     return "Your partner is winning this trick. Pass to let it stand, or play over it.";
   const { type, bomb } = game.trick.move;
@@ -779,9 +836,15 @@ function welcomeButtons() {
     .join("")
     .replace("<button", '<button class="gold-btn"');
 }
+function pastMatches() {
+  const { matches, wins } = stats.get();
+  return matches
+    ? `You have won ${wins} of ${matches} practice matches.`
+    : "108 Cards · 4 Players · 2 Teams";
+}
 function renderWelcome(center) {
-  center.innerHTML = `<div class="welcome-hand" aria-hidden="true" translate="no">${WELCOME_HAND.map((c) => cardHTML(c)).join("")}</div><p class="table-title">A good hand. A better partnership.</p><p class="table-subtitle">Empty your hand before the other pair does, and climb from level 2 to Ace.</p><div class="start-actions">${welcomeButtons()}</div>`;
-  $("last-action").textContent = "108 Cards · 4 Players · 2 Teams";
+  center.innerHTML = `<div class="welcome-hand" aria-hidden="true" translate="no">${WELCOME_HAND.map((c) => cardHTML(c)).join("")}</div><div class="start-actions">${welcomeButtons()}</div><p class="table-subtitle welcome-line">Empty your hand before the other pair does, and climb from level 2 to Ace.</p>`;
+  $("last-action").textContent = pastMatches();
   status(
     HAS_ROOMS
       ? "Play with an AI partner, or invite friends to an online table."
@@ -901,7 +964,7 @@ function levelSummary(result) {
       change = levelChange(t, result, demoted);
     return `<div class="level-result ${won ? "won" : ""}" data-team="${t ? "b" : "a"}"><span>${teamTitle(t)}</span><strong translate="no">${levelStep(t, result)}</strong>${change ? `<em>${change}</em>` : ""}</div>`;
   };
-  return `<div class="level-results">${team(0)}${team(1)}</div>`;
+  return `<div class="level-results">${team(0)}${team(1)}</div>${climbHTML(game.levels)}`;
 }
 // Briefly highlight a team level that just changed.
 let shownLevels = null;
@@ -1065,7 +1128,8 @@ function playButtonLabel() {
 function renderActionButtons(legal) {
   $("clear-btn").disabled = !selected.size || busy;
   $("undo-selection").disabled = !selectionHistory.stack.length || busy;
-  $("hint-btn").disabled = !canPlay();
+  $("hint-btn").disabled = !canPlay() || nothingBeats();
+  $("pass-btn").classList.toggle("gold-btn", nothingBeats());
   $("pass-btn").disabled = !canPlay() || !game.trick;
   $("play-btn").disabled = playDisabled(legal);
   $("play-btn").textContent = playButtonLabel();
@@ -1092,8 +1156,19 @@ function selectionLabel(legal, feedback) {
     return label(legal.find((m) => m.key === declared) || legal[0]);
   return explainSelection(selectedCards(), game.level, game.trick?.move);
 }
+function dimIdleCards() {
+  const { idle } = yourAnswers();
+  for (const card of document.querySelectorAll(
+    "#hand [data-card], #grouped-cards [data-card]",
+  ))
+    card.classList.toggle(
+      "idle",
+      preferences.dimming && idle.has(card.dataset.card),
+    );
+}
 function renderActions() {
   grouping.refreshControls();
+  dimIdleCards();
   const legal = legalSelection();
   renderDeclaration(legal);
   renderActionButtons(legal);
@@ -1141,8 +1216,20 @@ function practiceMove(p) {
     ? chooseNeural(neuralNet, game, p)
     : chooseAI(game, p, "hard");
 }
+// Once you are out, the others finish the hand at a brisker pace.
+const FINISHING_PACE = 650;
+const aiPace = () =>
+  game.hands[0].length ? speed : Math.min(speed, FINISHING_PACE);
+const AUTO_PASS_DELAY = 1100;
+const passesForYou = () =>
+  mode === "practice" &&
+  preferences.autoPass &&
+  !$("modal").open &&
+  !document.hidden &&
+  nothingBeats();
 function schedule() {
   clearTimeout(timer);
+  if (passesForYou()) timer = setTimeout(() => act("pass"), AUTO_PASS_DELAY);
   if (
     mode === "practice" &&
     game.phase === "playing" &&
@@ -1170,7 +1257,7 @@ function schedule() {
           showError(e.message);
         }
       },
-      (game.trick ? speed : leadDelay(speed)) + dealRemaining(),
+      (game.trick ? aiPace() : leadDelay(aiPace())) + dealRemaining(),
     );
 }
 function setSpeed(value) {
@@ -1240,6 +1327,12 @@ function clearChoice() {
   hintIndex = 0;
   hints = null;
 }
+async function send(action, payload) {
+  // Practice moves apply at once; only online actions wait on the network.
+  if (mode === "online") return net.action(action, payload);
+  if (action === "start") await takeYourSeat();
+  PRACTICE_ACTIONS[action]?.(payload);
+}
 async function act(action, payload = {}) {
   if (room?.spectator || busy) return;
   busy = true;
@@ -1247,9 +1340,7 @@ async function act(action, payload = {}) {
   const snapshot = takeBackCovers(action);
   if (snapshot) takeBack.remember(game);
   try {
-    // Practice moves apply at once; only online actions wait on the network.
-    if (mode === "online") await net.action(action, payload);
-    else PRACTICE_ACTIONS[action]?.(payload);
+    await send(action, payload);
     clearChoice();
     hideToast();
   } catch (e) {
@@ -1434,7 +1525,9 @@ function startDaily() {
     return showGame(saved);
   const fresh = new Game({ random: seededRandom(key) });
   fresh.daily = key;
-  showGame(fresh);
+  clearTimeout(timer);
+  paused = false;
+  game = fresh;
   act("start");
 }
 function leaveDaily() {
@@ -1915,6 +2008,8 @@ $("table-menu").addEventListener("click", (event) => {
     $("table-menu").hidePopover();
 });
 $("sound-btn").onclick = () => preferences.toggleSound();
+document.querySelector("[data-sound-toggle]").onclick = () =>
+  preferences.toggleSound();
 $("settings-btn").onclick = () => preferences.open();
 const turnClock = createTurnClock({
   getGame: () => game,

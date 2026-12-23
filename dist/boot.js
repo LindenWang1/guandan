@@ -1,3 +1,5 @@
+import { keepOffline } from "./offline.js";
+
 // Report failed module loads rather than leaving an apparently playable, inert table.
 
 // The buttons are on screen before the game's modules finish loading. Remember
@@ -12,6 +14,7 @@ document.addEventListener("click", rememberTap, true);
 
 import("./app.js")
   .then(() => {
+    keepOffline();
     document.removeEventListener("click", rememberTap, true);
     const button = earlyTap && document.getElementById(earlyTap);
     if (button && !button.disabled && !button.hidden) button.click();

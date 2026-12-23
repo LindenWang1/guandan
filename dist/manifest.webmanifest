@@ -1,0 +1,20 @@
+{
+  "name": "Guandan",
+  "short_name": "Guandan",
+  "description": "The four-player partnership card game, with AI players or friends.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#120b0a",
+  "theme_color": "#1a0d0a",
+  "icons": [
+    { "src": "art/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "art/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "art/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

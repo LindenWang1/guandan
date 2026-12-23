@@ -18,6 +18,11 @@ export const clientFiles = [
   "combinations.js",
   "table-news.js",
   "celebration.js",
+  "climb.js",
+  "answers.js",
+  "offline.js",
+  "sw.js",
+  "manifest.webmanifest",
   "expert-ai.js",
   "neural-ai.js",
   "neural-features.js",
@@ -58,6 +63,15 @@ export const clientFiles = [
   "art/table-tall-jade.webp",
   "art/table-tall-midnight.webp",
   "art/table-tall-plum.webp",
+  "art/room-wall-wide.webp",
+  "art/room-wall-tall.webp",
+  "art/room-floor.webp",
+  "art/token-coin.webp",
+  "art/token-river.webp",
+  "art/token-jade.webp",
+  "art/token-lotus.webp",
+  "art/icon-192.png",
+  "art/icon-512.png",
 ];
 const contentTypes = {
   html: "text/html; charset=utf-8",
@@ -65,8 +79,11 @@ const contentTypes = {
   js: "text/javascript; charset=utf-8",
   woff2: "font/woff2",
   webp: "image/webp",
+  png: "image/png",
+  webmanifest: "application/manifest+json",
 };
 const extensionOf = (name) => name.split(".").pop();
 export const contentType = (name) => contentTypes[extensionOf(name)];
 // Fonts and pictures travel as base64 inside the Worker and the demo page.
-export const isBinary = (name) => ["woff2", "webp"].includes(extensionOf(name));
+export const isBinary = (name) =>
+  ["woff2", "webp", "png"].includes(extensionOf(name));

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SelectionHistory, selectionRange } from "./dist/selection.js";
-import { playCue, cueNotes } from "./dist/audio.js";
-import { preferences, soundEvent } from "./dist/preferences.js";
+import { playCue, cues } from "./dist/audio.js";
+import { preferences, soundEvents } from "./dist/preferences.js";
 import { translate } from "./dist/i18n.js";
 
 test("selection undo restores declarations but never restores cards no longer in hand", () => {
@@ -33,7 +33,7 @@ test("range selection follows displayed order in either direction and handles mi
 });
 
 function fakeAudio() {
-  const oscillators = [],
+  const sources = [],
     gains = [];
   const parameter = () => ({
     events: [],
@@ -47,60 +47,68 @@ function fakeAudio() {
       this.events.push([v, t]);
     },
   });
+  const node = (extra = {}) => ({
+    connect() {},
+    disconnect() {
+      this.disconnected = true;
+    },
+    ...extra,
+  });
+  const source = (extra) => {
+    const made = node({
+      start(t) {
+        this.started = t;
+      },
+      stop(t) {
+        this.stopped = t;
+      },
+      ...extra,
+    });
+    sources.push(made);
+    return made;
+  };
   return {
     state: "running",
     currentTime: 10,
+    sampleRate: 4000,
     destination: {},
-    oscillators,
+    sources,
     gains,
-    createOscillator() {
-      const o = {
-        frequency: parameter(),
-        connect() {},
-        disconnect() {
-          this.disconnected = true;
-        },
-        start(t) {
-          this.started = t;
-        },
-        stop(t) {
-          this.stopped = t;
-        },
-      };
-      oscillators.push(o);
-      return o;
+    createOscillator: () => source({ frequency: parameter() }),
+    createBufferSource: () => source({ buffer: null }),
+    createBiquadFilter: () => node({ frequency: {}, Q: {} }),
+    createBuffer(_, length) {
+      const data = new Float32Array(length);
+      return { getChannelData: () => data };
     },
     createGain() {
-      const g = {
-        gain: parameter(),
-        connect() {},
-        disconnect() {
-          this.disconnected = true;
-        },
-      };
-      gains.push(g);
-      return g;
+      const made = node({ gain: parameter() });
+      gains.push(made);
+      return made;
     },
   };
 }
-test("audio cues are bounded, volume-scaled, and release audio nodes", () => {
-  for (const kind of Object.keys(cueNotes)) {
+test("every cue is short, follows the volume and releases its audio nodes", () => {
+  for (const kind of Object.keys(cues)) {
     const a = fakeAudio();
     assert.equal(playCue(a, kind, 25), true);
-    for (let i = 0; i < a.oscillators.length; i++) {
-      const o = a.oscillators[i];
-      assert.ok(o.stopped > o.started && o.stopped < 11);
+    assert.equal(a.sources.length, cues[kind].length);
+    a.sources.forEach((source, i) => {
+      assert.ok(source.stopped > source.started && source.stopped < 13);
       const peak = a.gains[i].gain.events[1][0];
-      assert.ok(peak > 0 && peak <= 0.015);
-      o.onended();
-      assert.ok(o.disconnected && a.gains[i].disconnected);
-    }
+      assert.ok(peak > 0 && peak <= 0.25);
+      source.onended();
+      assert.ok(source.disconnected && a.gains[i].disconnected);
+    });
   }
+  const later = fakeAudio();
+  playCue(later, "turn", 50, 0.5);
+  assert.equal(later.sources[0].started, 10.5);
   const a = fakeAudio();
   assert.equal(playCue(a, "turn", 0), false);
   assert.equal(playCue({ ...a, state: "suspended" }, "turn", 100), false);
   assert.equal(playCue(a, "unknown", 50), false);
-  assert.equal(a.oscillators.length, 0);
+  assert.equal(a.sources.length, 0);
 });
 test("volume preferences migrate old saves, reject malformed input, and bomb sounds deduplicate", () => {
   let saved;
@@ -117,9 +125,12 @@ test("volume preferences migrate old saves, reject malformed input, and bomb sou
   assert.equal(p.value.volume, 25);
   const prev = { context: "room:1", plays: 2 };
   const next = { context: "room:1", plays: 3, bomb: true };
-  assert.equal(soundEvent(prev, next), "bomb");
-  assert.equal(soundEvent(next, next), null);
-  assert.equal(soundEvent(prev, { ...next, myTurn: true }), "turn");
+  assert.deepEqual(soundEvents(prev, next), ["bomb"]);
+  assert.deepEqual(soundEvents(next, next), []);
+  assert.deepEqual(soundEvents(prev, { ...next, myTurn: true }), [
+    "bomb",
+    "turn",
+  ]);
   for (const text of [
     "Volume",
     "Test Sound",

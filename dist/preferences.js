@@ -1,5 +1,6 @@
 import { browserStorage } from "./practice-session.js";
 import { playCue } from "./audio.js";
+import { soundIcons } from "./icons.js";
 
 // AI pace: milliseconds each practice AI waits before moving. Leading a new
 // trick waits a little longer, so you can see who won the last one.
@@ -35,7 +36,9 @@ const allowed = {
   partner: ["same", "easy", "normal", "hard", "expert", "neural"],
   theme: ["jade", "midnight", "plum"],
   back: ["classic", "lattice", "stars"],
-  sound: ["off", "on"],
+  sound: ["on", "off"],
+  dimming: ["on", "off"],
+  autoPass: ["off", "on"],
   takeBack: ["off", "on"],
   shortcuts: ["on", "off"],
 };
@@ -45,7 +48,9 @@ export function preferences(storage = browserStorage()) {
     partner: "same",
     theme: "jade",
     back: "classic",
-    sound: "off",
+    sound: "on",
+    dimming: "on",
+    autoPass: "off",
     takeBack: "off",
     shortcuts: "on",
     volume: 50,
@@ -81,29 +86,58 @@ const justWon = (previous, next) => next.ended && !previous.ended && next.won;
 const turnArrived = (previous, next) =>
   next.myTurn && (!previous.myTurn || next.plays !== previous.plays);
 
-// The cue for what changed between two moments at the same table, if any.
-export function soundEvent(previous, next) {
-  if (!previous || previous.context !== next.context) return null;
-  if (justWon(previous, next)) return "win";
-  if (turnArrived(previous, next)) return "turn";
-  if (next.plays <= previous.plays) return null;
-  return next.bomb ? "bomb" : "card";
+function actionCue(previous, next) {
+  if (next.plays > previous.plays) return next.bomb ? "bomb" : "card";
+  const passed =
+    next.plays === previous.plays && next.passes !== previous.passes;
+  return passed ? "pass" : null;
+}
+// The cues for what changed between two moments at the same table, in order.
+export function soundEvents(previous, next) {
+  if (!previous || previous.table !== next.table) return [];
+  if (previous.context !== next.context) return next.fresh ? ["deal"] : [];
+  return [
+    actionCue(previous, next),
+    justWon(previous, next) && "win",
+    turnArrived(previous, next) && "turn",
+  ].filter(Boolean);
 }
 
-const tableContext = (g, room) =>
-  `${room?.code || g.practiceId || "practice"}:${g.round}`;
-const lastPlayWasBomb = (g) => !!g.playedCards?.at(-1)?.move.bomb;
+const tableName = (g, room) => room?.code || g.practiceId || "practice";
+const playsSoFar = (g) => {
+  const plays = g.playedCards ?? [];
+  return { plays: plays.length, bomb: !!plays.at(-1)?.move.bomb };
+};
 // What the sound cues compare from one render to the next.
 function tableMoment(g, room) {
   const seated = !room?.spectator;
+  const made = playsSoFar(g);
   return {
-    context: tableContext(g, room),
-    plays: g.playedCards?.length || 0,
+    ...made,
+    table: room?.code || "practice",
+    context: `${tableName(g, room)}:${g.round}`,
+    fresh: g.phase !== "ready" && !made.plays,
+    passes: g.passes || 0,
     ended: ["round-over", "game-over"].includes(g.phase),
     won: seated && g.result?.winner === 0,
-    bomb: lastPlayWasBomb(g),
     myTurn: seated && g.phase === "playing" && g.turn === 0,
   };
+}
+
+const CUE_GAP = 0.32;
+// The menu names the setting; the header shows it as a speaker.
+function showSound(on) {
+  const text = on ? "Sound On" : "Sound Off";
+  const menuItem = document.getElementById("sound-btn");
+  if (menuItem) menuItem.textContent = text;
+  const speaker = document.querySelector("[data-sound-toggle]");
+  if (speaker) {
+    speaker.innerHTML = on ? soundIcons.on : soundIcons.off;
+    speaker.setAttribute("aria-label", "Sound");
+    speaker.title = text;
+  }
+  for (const button of [menuItem, speaker])
+    button?.setAttribute("aria-pressed", String(on));
 }
 
 export function createPreferences({
@@ -122,12 +156,7 @@ export function createPreferences({
   function apply() {
     document.documentElement.dataset.theme = prefs.value.theme;
     document.documentElement.dataset.back = prefs.value.back;
-    const button = document.getElementById("sound-btn");
-    if (button) {
-      button.textContent =
-        prefs.value.sound === "on" ? "Sound On" : "Sound Off";
-      button.setAttribute("aria-pressed", String(prefs.value.sound === "on"));
-    }
+    showSound(prefs.value.sound === "on");
   }
   async function unlock() {
     if (prefs.value.sound !== "on") return;
@@ -141,7 +170,7 @@ export function createPreferences({
       return false;
     }
   }
-  function play(kind) {
+  function play(kind, delay = 0) {
     if (
       prefs.value.sound !== "on" ||
       document.hidden ||
@@ -149,7 +178,7 @@ export function createPreferences({
     )
       return;
     try {
-      return playCue(audio, kind, prefs.value.volume);
+      return playCue(audio, kind, prefs.value.volume, delay);
     } catch {
       return false;
     }
@@ -185,13 +214,19 @@ export function createPreferences({
     get takeBack() {
       return prefs.value.takeBack === "on";
     },
+    get dimming() {
+      return prefs.value.dimming === "on";
+    },
+    get autoPass() {
+      return prefs.value.autoPass === "on";
+    },
     get shortcuts() {
       return prefs.value.shortcuts === "on";
     },
     open() {
       showModal(
         "Table Settings",
-        `<div class="settings-grid"><section><h3>Practice</h3>${select("difficulty", "AI Difficulty", ["Beginner", "Medium", "Hard", "Expert", "Neural"])}<p class="muted">Beginner often plays a random legal move. Medium balances cards and teamwork. Hard also protects useful combinations. Expert plans its whole hand, tracks every card played, and saves bombs.</p><p class="muted">Neural is a network that taught itself by playing over a million hands against copies of itself. It beats Hard and loses to Expert.</p>${select("partner", "Partner Difficulty", ["Same as Opponents", "Beginner", "Medium", "Hard", "Expert", "Neural"])}<p class="muted">Want a stronger partner while you learn, or a tougher pair of opponents? Set your partner on their own here. Changes apply on each AI's next turn.</p><label for="pref-pace">AI Pace</label>${paceSelect("pref-pace", getPace())}<p class="muted">How long each AI player waits before moving. A new trick starts after a slightly longer pause.</p>${select("takeBack", "Take Back Moves", ["Off", "On"])}<p class="muted">AI Practice only. Adds a Take Back button that returns the table to just before your last play or pass in this hand.</p></section><section><h3>Sound & Appearance</h3>${select("sound", "Sound Effects", ["Off", "On"])}<label for="sound-volume">Volume <output id="volume-label" for="sound-volume" translate="no">${prefs.value.volume}%</output></label><input id="sound-volume" type="range" min="0" max="100" step="5" value="${prefs.value.volume}"><button id="test-sound" type="button">Test Sound</button><p id="audio-status" class="muted" role="status">Short cues only. No background music.</p>${select("theme", "Table Theme", ["Jade", "Midnight", "Plum"])}${select("back", "Card Backs", ["Classic", "Lattice", "Stars"])}<div class="back-preview" aria-hidden="true"><i class="card-back"></i><i class="card-back"></i><i class="card-back"></i></div></section><section><h3>Keyboard</h3>${select("shortcuts", "Letter Shortcuts", ["On", "Off"])}<p class="muted">H asks for a hint and P passes. Turn these off if you use speech input or tend to press keys by accident. Enter and Esc keep working.</p></section></div><p class="muted">Saved on this device. Your friends can choose their own look and sound.</p>`,
+        `<div class="settings-grid"><section><h3>Practice</h3>${select("difficulty", "AI Difficulty", ["Beginner", "Medium", "Hard", "Expert", "Neural"])}<p class="muted">Beginner often plays a random legal move. Medium balances cards and teamwork. Hard also protects useful combinations. Expert plans its whole hand, tracks every card played, and saves bombs.</p><p class="muted">Neural is a network that taught itself by playing over a million hands against copies of itself. It beats Hard and loses to Expert.</p>${select("partner", "Partner Difficulty", ["Same as Opponents", "Beginner", "Medium", "Hard", "Expert", "Neural"])}<p class="muted">Want a stronger partner while you learn, or a tougher pair of opponents? Set your partner on their own here. Changes apply on each AI's next turn.</p><label for="pref-pace">AI Pace</label>${paceSelect("pref-pace", getPace())}<p class="muted">How long each AI player waits before moving. A new trick starts after a slightly longer pause.</p>${select("takeBack", "Take Back Moves", ["Off", "On"])}<p class="muted">AI Practice only. Adds a Take Back button that returns the table to just before your last play or pass in this hand.</p></section><section><h3>Your Turn</h3>${select("dimming", "Dim Cards That Can’t Play", ["On", "Off"])}<p class="muted">When there is a play to beat, the cards that could beat it stay bright.</p>${select("autoPass", "Pass for Me When Nothing Beats It", ["Off", "On"])}<p class="muted">AI Practice only. You still have a moment to see the play.</p></section><section><h3>Sound & Appearance</h3>${select("sound", "Sound Effects", ["On", "Off"])}<label for="sound-volume">Volume <output id="volume-label" for="sound-volume" translate="no">${prefs.value.volume}%</output></label><input id="sound-volume" type="range" min="0" max="100" step="5" value="${prefs.value.volume}"><button id="test-sound" type="button">Test Sound</button><p id="audio-status" class="muted" role="status">Short cues only. No background music.</p>${select("theme", "Table Theme", ["Jade", "Midnight", "Plum"])}${select("back", "Card Backs", ["Classic", "Lattice", "Stars"])}<div class="back-preview" aria-hidden="true"><i class="card-back"></i><i class="card-back"></i><i class="card-back"></i></div></section><section><h3>Keyboard</h3>${select("shortcuts", "Letter Shortcuts", ["On", "Off"])}<p class="muted">H asks for a hint and P passes. Turn these off if you use speech input or tend to press keys by accident. Enter and Esc keep working.</p></section></div><p class="muted">Saved on this device. Your friends can choose their own look and sound.</p>`,
       );
       document.getElementById("pref-pace").onchange = (e) =>
         setPace(Number(e.target.value));
@@ -230,9 +265,10 @@ export function createPreferences({
     },
     observe() {
       const next = tableMoment(getGame(), getRoom());
-      const event = soundEvent(previous, next);
+      const events = soundEvents(previous, next);
       previous = next;
-      if (event && !isPaused()) play(event);
+      if (isPaused()) return;
+      events.forEach((event, i) => play(event, i * CUE_GAP));
     },
   };
 }
