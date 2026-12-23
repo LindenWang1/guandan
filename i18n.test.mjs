@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { messages, translate } from "./dist/i18n.js";
+import { messages, openingLanguage, translate } from "./dist/i18n.js";
 import { templates, label } from "./dist/engine.js";
 import { showRules } from "./dist/rules.js";
 
@@ -79,4 +79,12 @@ test("all rules text has a Chinese translation", () => {
       `Missing rules translation: ${fragment}`,
     );
   }
+});
+test("a link can open the game in Chinese until the player picks a language", () => {
+  assert.equal(openingLanguage(null, ""), "en");
+  assert.equal(openingLanguage(null, "?lang=zh"), "zh-CN");
+  assert.equal(openingLanguage(null, "?room=ABCD2345&lang=zh-CN"), "zh-CN");
+  assert.equal(openingLanguage(null, "?lang=fr"), "en");
+  assert.equal(openingLanguage("en", "?lang=zh"), "en");
+  assert.equal(openingLanguage("zh-CN", "?lang=en"), "zh-CN");
 });

@@ -934,15 +934,24 @@ const LANGUAGE_LABELS = {
   },
 };
 
+// A player's own choice always wins. Until they make one, a link ending in
+// ?lang=zh opens the game in Chinese.
+export function openingLanguage(saved, search = "") {
+  if (saved === "zh-CN" || saved === "en") return saved;
+  const linked = new URLSearchParams(search).get("lang") ?? "";
+  return linked.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
+}
+
 export function installLanguageToggle(doc = document, storage) {
   const key = "guandan-language";
-  let language = "en";
+  let saved = null;
   try {
     storage ??= globalThis.localStorage;
-    if (storage.getItem(key) === "zh-CN") language = "zh-CN";
+    saved = storage.getItem(key);
   } catch {
     /* Session-only preference if browser storage is blocked. */
   }
+  let language = openingLanguage(saved, doc.location?.search);
   const originals = new WeakMap(),
     attributeOriginals = new WeakMap();
   const excluded = (el) =>
