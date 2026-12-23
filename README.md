@@ -9,7 +9,9 @@ neural network that taught itself the game by self-play.
 
 **Play Now (Practice vs. AI):** https://lindenwang1.github.io/guandan/
 
-![A hand in progress on the lacquer table: two tubes on the felt, one beating the other with a wild card, and the full hand in one row](docs/screenshots/v3.9-table.png)
+![The opening screen: a moon window with plum branches and lanterns, and the word Guandan standing behind a lacquer table](docs/screenshots/v4-opening.webp)
+
+![A hand in progress: each seat has its own token, and the cards that cannot answer the play are dimmed](docs/screenshots/v4-table.webp)
 
 ## Results: The AI Ladder
 
@@ -106,7 +108,7 @@ Needs Node.js 24+ and pnpm 11.25.0 (`npm install -g pnpm@11.25.0`).
 ```bash
 pnpm install --frozen-lockfile
 pnpm start            # http://127.0.0.1:4174, with practice AND online rooms (local database)
-pnpm test             # 164 tests: rules, AI, online rooms, AI seats, translations
+pnpm test             # 170 tests: rules, AI, online rooms, AI seats, translations
 pnpm arena            # Expert vs Hard AI match; or: node ai/arena.mjs expert medium 300
 pnpm build:demo       # demo/site/ for GitHub Pages, and demo/guandan-demo.html, one file to open anywhere
 ```
@@ -185,7 +187,7 @@ server/            online room API (rooms.js), Cloudflare Worker entry, local SQ
 ai/arena.mjs       AI vs AI matches with mirrored deals
 ai/build-network.mjs  writes dist/neural-weights.js from a trained network
 db/, drizzle/      database schema and migrations
-*.test.mjs         164 automated tests
+*.test.mjs         170 automated tests
 docs/              deployment guide, file guide, earlier changelog, review notes, screenshots
 .github/workflows/ ci.yml (tests) and pages.yml (practice site)
 ```
