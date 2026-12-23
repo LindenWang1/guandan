@@ -28,7 +28,7 @@ function printOf(c) {
 function cardClasses(
   c,
   isWild,
-  { interactive, selected, unavailable, received },
+  { interactive, selected, unavailable, received, raised },
 ) {
   const states = interactive
     ? [
@@ -36,7 +36,7 @@ function cardClasses(
         unavailable && "unavailable",
         received && "tribute-received",
       ]
-    : [];
+    : [raised && "raised"];
   return [
     "card",
     isRedCard(c) && "red",

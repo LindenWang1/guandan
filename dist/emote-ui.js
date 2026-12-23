@@ -37,17 +37,20 @@ function placeWheel(wheel, toggle) {
 export function createEmotes({ send, onError }) {
   const host = document.createElement("div");
   host.className = "emote-control";
-  host.innerHTML = `<button type="button" class="quiet" id="emote-toggle" aria-expanded="false" aria-controls="emote-wheel">${emoteIcon("Smiley")}<span>Emotes</span></button><div id="emote-wheel" class="emote-wheel" role="group" aria-label="Choose an Expression" style="--slots: ${Object.keys(EMOTES).length}" hidden>${Object.entries(
+  host.innerHTML = `<button type="button" class="quiet" id="emote-toggle" aria-expanded="false" aria-controls="emote-wheel">${emoteIcon("Smiley")}<span>Emotes</span></button><div id="emote-wheel" class="emote-wheel" role="group" aria-label="Choose an Expression" hidden>${Object.entries(
     EMOTES,
   )
     .map(
-      ([id, emote], slot) =>
-        `<button type="button" data-emote="${id}" style="--slot: ${slot}">${emoteFace(emote)}<small>${emote.label}</small></button>`,
+      ([id, emote]) =>
+        `<button type="button" data-emote="${id}">${emoteFace(emote)}<small>${emote.label}</small></button>`,
     )
     .join("")}</div>`;
   document.querySelector(".hand-tools").prepend(host);
   const toggle = host.querySelector("#emote-toggle");
   const wheel = host.querySelector("#emote-wheel");
+  const slots = [...wheel.children];
+  wheel.style.setProperty("--slots", slots.length);
+  slots.forEach((button, slot) => button.style.setProperty("--slot", slot));
   const seen = new Map(),
     timers = new Map();
   let cooldown = 0,

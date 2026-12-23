@@ -60,7 +60,7 @@ export function createScoreboard({
     const rows = [0, 2, 1, 3].map((p) => playerRowHTML(p, book)).join("");
     const again =
       finished && canDeal()
-        ? '<button id="scoreboard-again" class="gold-btn">Play Again ↗</button>'
+        ? '<button id="scoreboard-again" class="gold-btn">Play Again</button>'
         : "";
     return `<div class="scoreboard-wrap ${finished ? "match-complete" : ""}">${finished ? MEDALLION : ""}<div class="tally-teams">${teamCards}</div><div class="tally-table-scroll" tabindex="0" role="region" aria-label="Player scoreboard"><table class="tally-table"><caption>Player Results</caption><thead><tr><th scope="col">Player</th><th scope="col">Hands Won</th><th scope="col">First Finishes</th><th scope="col">Matches Won</th></tr></thead><tbody>${rows}</tbody></table></div><p class="scoreboard-note">Both partners receive a hand win. First finishes count who emptied their hand first.</p><div class="scoring-key">${scoringKey()}</div><p class="scoreboard-note">Net points subtract the other team's earned points. Level promotion is unchanged.</p><p class="scoreboard-note">Table totals carry into Play Again. New Game or a new room starts a fresh record.</p><div class="form-actions"><button id="scoreboard-back">Back to Table</button>${again}</div></div>`;
   }

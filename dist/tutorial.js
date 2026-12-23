@@ -205,7 +205,7 @@ export function createTutorial({
   cardHTML,
   onFinish,
   // The last button deals a hand only when the table is empty.
-  finishLabel = () => "Deal a Practice Hand ↗",
+  finishLabel = () => "Deal a Practice Hand",
 }) {
   let index = 0,
     picked = new Set(),

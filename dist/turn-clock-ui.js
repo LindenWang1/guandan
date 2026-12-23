@@ -66,6 +66,7 @@ export function createTurnClock({
     const ms = c.paused ? c.remaining : Math.max(0, (deadline || now) - now);
     const seconds = Math.ceil(ms / 1000);
     const label = clockLabel(c, active, held, seconds);
+    button.classList.toggle("timer-set", !!c.seconds);
     display.textContent = label || minutesAndSeconds(seconds);
     display.setAttribute("translate", label ? "yes" : "no");
     button.classList.toggle(

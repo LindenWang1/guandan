@@ -17,6 +17,8 @@ import {
 } from "./engine.js";
 import { OnlineRoom } from "./online.js";
 import { createEmotes } from "./emote-ui.js";
+import { ENDED } from "./hand-review.js";
+import { createHandReview } from "./hand-review-ui.js";
 import { playFeedback } from "./play-feedback.js";
 import { showRules } from "./rules.js";
 import { practiceStats } from "./stats.js";
@@ -43,7 +45,7 @@ import {
 } from "./table-motion.js";
 import { installCardSwipe } from "./card-swipe.js";
 import { dealReaction, reactionTo, REACTION_DELAY } from "./table-reactions.js";
-import { closeIcon, robotIcon } from "./icons.js";
+import { closeIcon, robotIcon, tableIcons } from "./icons.js";
 import { chooseNeural, loadNeural } from "./neural-ai.js";
 import {
   DAILY_AI_LEVEL,
@@ -402,7 +404,6 @@ function renderBoard() {
   $("organize-btn").disabled = !game.hands[0].length || game.phase === "ready";
   renderTakeBack();
   const latestPlay = game.playedCards?.at(-1);
-  renderReminder(latestPlay);
   savePractice();
   renderSpectatorLabels();
   playedHistory.refresh();
@@ -438,12 +439,14 @@ function seatPart(el, className, tag = "span") {
   }
   return part;
 }
+// "You" is translated; the names people chose are not.
+const nameHTML = (p) =>
+  p === 0 && !room?.spectator
+    ? "<span>You</span>"
+    : `<span translate="no">${escape(playerName(p))}</span>`;
 function seatNameHTML(p) {
   const seated = !room?.spectator;
-  const name =
-    p === 0 && seated
-      ? "You"
-      : `<span translate="no">${escape(playerName(p))}</span>`;
+  const name = nameHTML(p);
   return (
     name + (p === 2 && seated ? '<span class="partner-tag">Partner</span>' : "")
   );
@@ -462,11 +465,23 @@ function renderSeatBadge(el, text) {
   badge.textContent = text;
   badge.hidden = !text;
 }
-function renderSeatBack(el, p) {
-  const back = seatPart(el, "card-back seat-back", "i");
-  back.setAttribute("aria-hidden", "true");
-  back.hidden =
-    (p === 0 && !room?.spectator) || game.phase === "ready" || !cardsLeft(p);
+// The seat holds as many backs as the player has cards, spread like a hand.
+const MAX_FAN = 78,
+  FAN_STEP = 6;
+function drawFan(fan, count) {
+  if (fan.childElementCount === count) return;
+  fan.innerHTML = '<i class="card-back"></i>'.repeat(count);
+  const step = Math.min(FAN_STEP, MAX_FAN / Math.max(1, count - 1));
+  [...fan.children].forEach((back, i) =>
+    back.style.setProperty("--lean", `${(i - (count - 1) / 2) * step}deg`),
+  );
+}
+function renderSeatFan(el, p) {
+  const fan = seatPart(el, "seat-fan", "div");
+  fan.setAttribute("aria-hidden", "true");
+  const yours = p === 0 && !room?.spectator;
+  fan.hidden = yours || game.phase === "ready" || !cardsLeft(p);
+  drawFan(fan, fan.hidden ? 0 : cardsLeft(p));
 }
 // What this seat did in the current trick, so the whole trick can be read
 // at a glance rather than only the play on top.
@@ -508,11 +523,8 @@ function renderSeat(p) {
   el.classList.toggle("active", onTurn);
   // A soft pulse shows when an AI seat is choosing its move.
   el.classList.toggle("thinking", isAiSeat(p) && !paused && onTurn);
-  el.querySelector(".avatar").textContent = playerName(p)
-    .slice(0, 1)
-    .toUpperCase();
   el.querySelector("b").innerHTML = seatNameHTML(p);
-  renderSeatBack(el, p);
+  renderSeatFan(el, p);
   const caption = el.querySelector("small");
   caption.textContent = seatCaption(p, place);
   caption.classList.toggle("finish-place", place >= 0);
@@ -550,10 +562,14 @@ function resultSubtitle(result) {
   if (result.gameWon) return "The climb to Ace is complete.";
   return `1st & ${FINISH_PLACES[result.partnerPlace - 1]} · Now on ${rankName(game.levels[result.winner])}`;
 }
+const reviewButtonHTML = () =>
+  !room?.spectator && handReview.available()
+    ? '<button data-action="review-hand">Review This Hand</button>'
+    : "";
 function nextHandHTML(result) {
   if (!canDeal())
     return '<p class="table-subtitle">Waiting for the host to deal.</p>';
-  return `<button id="next-btn" class="gold-btn">${result.gameWon ? "Play Again" : "Deal Next Hand"} ↗</button>`;
+  return `<button id="next-btn" class="gold-btn">${result.gameWon ? "Play Again" : "Deal Next Hand"}</button>`;
 }
 function resultStatus(result) {
   if (result.demotion) return "The failed Ace team returns to level 2.";
@@ -577,7 +593,7 @@ function renderFinalPlay(center) {
   const result = game.result;
   drawTrick(
     center,
-    `${trickHTML()}<p class="table-subtitle"><span>${result.gameWon ? "Match Complete" : "Hand Complete"}</span> · <span>${winnerLine(result)}</span></p><button class="gold-btn" data-action="see-results">See Results ↗</button>`,
+    `${trickHTML()}<p class="table-subtitle"><span>${result.gameWon ? "Match Complete" : "Hand Complete"}</span> · <span>${winnerLine(result)}</span></p><button class="gold-btn" data-action="see-results">See Results</button>`,
   );
   $("last-action").textContent = finishingOrder(result);
   status(`${playerName(game.trick.player)} played the last cards of the hand.`);
@@ -591,13 +607,13 @@ function renderResult(center) {
   const result = game.result;
   if (game.daily) return renderDailyResult(center, result);
   recordPracticeMatch(result);
-  center.innerHTML = `<p class="played-by">${result.gameWon ? "Match Complete" : "Hand Complete"}</p><p class="table-title">${winnerLine(result)}</p><p class="table-subtitle">${resultSubtitle(result)}</p>${levelSummary(result)}${nextHandHTML(result)}`;
+  center.innerHTML = `<p class="played-by">${result.gameWon ? "Match Complete" : "Hand Complete"}</p><p class="table-title">${winnerLine(result)}</p><p class="table-subtitle">${resultSubtitle(result)}</p>${levelSummary(result)}<div class="start-actions">${nextHandHTML(result)}${reviewButtonHTML()}</div>`;
   $("last-action").textContent = finishingOrder(result);
   status(resultStatus(result));
 }
 function renderTributeCenter(center) {
   const owes = owesTribute();
-  center.innerHTML = `<div class="watermark">进贡</div><p class="combo-name">A little give and take.</p><p class="table-subtitle">${owes ? "Select a card of 10 or lower to return." : "Waiting for tribute returns."}</p>`;
+  center.innerHTML = `<p class="table-title">A little give and take.</p><p class="table-subtitle">${owes ? "Select a card of 10 or lower to return." : "Waiting for tribute returns."}</p>`;
   status(
     owes
       ? `Return one card to ${playerName(game.returns[0].to)}.`
@@ -612,9 +628,17 @@ const wildDeclarations = (m) =>
       ? [`${rankName(c.r)}♥ → ${rankName(m.as[i].r)}${m.as[i].s}`]
       : [],
   );
+const playedCardsHTML = (move) =>
+  `<div class="played-cards" data-count="${move.cards.length}">${move.cards.map((c) => cardsHTML(c)).join("")}</div>`;
+// The play that was just beaten stays in sight under the one that beat it.
+function beatenPlayHTML() {
+  const [below, top] = (game.playedCards || []).slice(-2);
+  if (!top || top.led !== false) return "";
+  return `<div class="beaten-play" aria-hidden="true">${playedCardsHTML(below.move)}</div>`;
+}
 function trickHTML() {
-  const m = game.trick.move;
-  return `<p class="played-by played-owner" data-team="${game.trick.player % 2 ? "b" : "a"}"><span translate="no">${escape(playerName(game.trick.player))}</span><span>Played</span></p><div class="played-cards" data-count="${m.cards.length}">${m.cards.map((c) => cardsHTML(c)).join("")}</div><p class="combo-name ${m.bomb ? "bomb-label" : ""}">${label(m)}</p>`;
+  const { player, move } = game.trick;
+  return `<div class="trick">${beatenPlayHTML()}${playedCardsHTML(move)}</div><p class="played-by" data-team="${player % 2 ? "b" : "a"}"><b>${nameHTML(player)}</b> <span class="combo-name${move.bomb ? " bomb-label" : ""}">${label(move)}</span></p>`;
 }
 // Redrawn only when the trick changes, so a play still flying in is not cut short.
 function drawTrick(center, html) {
@@ -632,9 +656,14 @@ function renderTrick(center) {
     $("last-action").innerHTML =
       `<span>${game.passes} / 3</span> <span>Passes</span>`;
 }
+function lastPlayHTML() {
+  const last = game.playedCards?.at(-1);
+  if (!last) return "";
+  return `<p class="previous-trick"><span>Last Play</span>: ${nameHTML(last.player)} · <span>${label(last.move)}</span></p>`;
+}
 function renderOpenLead(center) {
   const yours = game.turn === 0 && !room?.spectator;
-  center.innerHTML = `<div class="watermark">掼蛋</div><p class="table-title">${yours ? "The table is yours." : `${escape(playerName(game.turn))} has the lead.`}</p><p class="table-subtitle">A fresh trick. Any legal combination.</p>`;
+  center.innerHTML = `<p class="table-title">${yours ? "The table is yours." : `${escape(playerName(game.turn))} has the lead.`}</p><p class="table-subtitle">A fresh trick. Any legal combination.</p>${lastPlayHTML()}`;
   $("last-action").textContent =
     `Level Team: ${game.declarer === 0 ? "Your Team" : "Opponents"} · Level ${rankName(game.level)}`;
 }
@@ -651,33 +680,35 @@ function renderPlayingCenter(center) {
   else renderOpenLead(center);
   status(playingStatus());
 }
+const WELCOME_HAND = [10, 11, 12, 13, 14].map((r) => ({ r, s: "♥" }));
 function renderWelcome(center) {
-  center.innerHTML =
-    '<div class="watermark">掼蛋</div><p class="table-title">A good hand. A better partnership.</p><p class="table-subtitle">Climb together from 2 to Ace.</p><div class="start-actions"><button class="gold-btn" id="start-btn">Deal a Practice Hand ↗</button><button id="daily-btn" class="quiet">Today\'s Deal</button><button id="tutorial-btn" class="quiet">Learn to Play</button></div>';
+  center.innerHTML = `<div class="welcome-hand" aria-hidden="true" translate="no">${WELCOME_HAND.map((c) => cardHTML(c)).join("")}</div><p class="table-title">A good hand. A better partnership.</p><div class="start-actions"><button class="gold-btn" id="start-btn">Deal a Practice Hand</button><button data-action="play-online">Play with Friends</button><button id="daily-btn">Today's Deal</button><button id="tutorial-btn">Learn to Play</button></div>`;
   $("last-action").textContent = "108 Cards · 4 Players · 2 Teams";
   status("Play with an AI partner, or choose Online 2v2 to invite friends.");
 }
 
+const toolHTML = (icon, text) => `${tableIcons[icon]}<span>${text}</span>`;
+for (const [id, icon, text] of [
+  ["takeback-btn", "takeBack", "Take Back"],
+  ["played-btn", "cards", "Played Cards"],
+  ["menu-btn", "menu", "Menu"],
+])
+  $(id).innerHTML = toolHTML(icon, text);
+$("turn-clock-btn").insertAdjacentHTML("afterbegin", tableIcons.timer);
 const PAUSED_NOTICE = "Practice paused. Resume when you are ready.";
 function renderPracticeControls() {
   const practice = mode === "practice";
   $("pause-btn").hidden = !practice || game.phase !== "playing";
-  $("pause-btn").textContent = paused ? "Resume" : "Pause";
+  $("pause-btn").innerHTML = toolHTML(
+    paused ? "play" : "pause",
+    paused ? "Resume" : "Pause",
+  );
   $("pause-btn").setAttribute("aria-pressed", String(paused));
   $("practice-notice").hidden = !practice || game.phase === "ready";
   $("practice-notice").textContent = paused
     ? PAUSED_NOTICE
     : "Practice saved on this device.";
   if (paused) status(PAUSED_NOTICE);
-}
-function renderReminder(latestPlay) {
-  const reminder = $("table-reminder");
-  reminder.hidden = game.phase !== "playing";
-  reminder.innerHTML = game.trick
-    ? `<span>To Beat</span><strong>${label(game.trick.move)}</strong><span translate="no">${escape(playerName(game.trick.player))}</span>`
-    : "<span>Your Next Play</span><strong>Any Legal Combination</strong>";
-  if (!game.trick && latestPlay && game.phase === "playing")
-    reminder.innerHTML += `<span class="previous-trick"><span>Last Play</span>: <span translate="no">${escape(playerName(latestPlay.player))}</span> · <span>${label(latestPlay.move)}</span></span>`;
 }
 function savePractice() {
   if (mode !== "practice") return;
@@ -691,12 +722,10 @@ function renderSpectatorLabels() {
     status("Watching live · All hands are private.");
     $("hand-count").textContent = "Spectator";
   }
-  document.querySelector(".team-score > span").firstChild.textContent =
-    `${teamTitle(0)} `;
-  document.querySelector(
-    ".team-score.opponents > span",
-  ).firstChild.textContent = `${teamTitle(1)} `;
-  document.querySelector(".hand-heading h1").firstChild.textContent = watching
+  document.querySelectorAll(".team-title").forEach((title, team) => {
+    title.textContent = teamTitle(team);
+  });
+  $("hand-title").firstChild.textContent = watching
     ? "Live Table "
     : "Your Hand ";
 }
@@ -731,7 +760,7 @@ function animateNewPlay(latestPlay) {
   const [origins, scale] = playOrigins(latestPlay);
   ownPlayOrigins = null;
   flyPlayIn(
-    [...$("table-center").querySelectorAll(".played-cards .card")],
+    [...$("table-center").querySelectorAll(".trick > .played-cards .card")],
     origins,
     scale,
     !!latestPlay.move.bomb,
@@ -777,6 +806,7 @@ function flashLevels() {
   shownLevels = now;
 }
 function handHTML() {
+  if (ENDED.includes(game.phase) && !game.hands[0].length) return "";
   if (game.phase === "ready")
     return '<div class="empty-hand">Your cards appear here after the deal.</div>';
   return (
@@ -792,14 +822,20 @@ function focusedHandSelector() {
     ? `[data-pick-group="${CSS.escape(data.pickGroup)}"]`
     : null;
 }
-// Card count drives the overlap that keeps the hand in one row (style.css).
+// The longest row when a hand is split evenly into at most this many rows.
+const cardsPerRow = (count, longest, rows) =>
+  Math.ceil(count / Math.min(rows, Math.ceil(count / longest)));
+// Card count drives the overlap that keeps the hand on the table (table.css).
 function fitHand(hand) {
   const stackCount = hand.querySelectorAll(":scope > .rank-stack").length;
   hand.classList.toggle("stacked", stackCount > 0);
-  hand.style.setProperty(
-    "--n",
-    Math.max(1, stackCount || hand.querySelectorAll(".card").length),
+  const count = Math.max(
+    1,
+    stackCount || hand.querySelectorAll(".card").length,
   );
+  hand.style.setProperty("--n", count);
+  hand.style.setProperty("--two-rows", cardsPerRow(count, 10, 2));
+  hand.style.setProperty("--three-rows", cardsPerRow(count, 8, 3));
 }
 // Redraws the hand when it changed, returning where each card sat before.
 function writeHand(html) {
@@ -836,6 +872,7 @@ function countSeatUp(seat, count) {
   if (seat === 0 || !freshDeal()) return;
   const shown = count < CARDS_PER_SEAT ? count : cardsLeft(seat);
   $(`player-${seat}`).querySelector("small").textContent = cardCount(shown);
+  drawFan($(`player-${seat}`).querySelector(".seat-fan"), shown);
 }
 // Only a hand dealt while you watch: not one restored on page load, joined
 // mid-way, or already under way.
@@ -860,11 +897,11 @@ function animateDeal() {
   });
   return true;
 }
-// Card backs land on the seat's own small card back when it shows one.
+// Card backs land in the seat's own fan when it shows one.
 function dealTarget(p) {
   const seat = $(`player-${p}`);
-  const back = seat.querySelector(".seat-back");
-  return back && !back.hidden && back.offsetWidth ? back : seat;
+  const fan = seat.querySelector(".seat-fan");
+  return fan && !fan.hidden && fan.offsetWidth ? fan : seat;
 }
 // Your cards arrive in a shuffled order, as a real deal would bring them.
 function dealOrder(cards) {
@@ -882,8 +919,7 @@ function renderSelection() {
   });
   renderActions();
 }
-let declarationHTML = "",
-  selectionPreviewHTML = "";
+let declarationHTML = "";
 // When the selected cards can be read more than one way, choose which to play.
 function renderDeclaration(legal) {
   if (!legal.some((m) => m.key === declared)) declared = legal[0]?.key || "";
@@ -941,33 +977,6 @@ function selectionLabel(legal, feedback) {
     ? "These cards cannot beat the table. Try Hint."
     : "Choose a valid combination.";
 }
-const chipFace = (c) => {
-  if (c.r < 15) return rankName(c.r) + c.s;
-  return c.r === 16 ? "★" : "☆";
-};
-const selectionChipHTML = (c) =>
-  `<button type="button" data-remove-card="${escape(c.id)}" ${busy ? "disabled" : ""} class="selection-chip ${isRedCard(c) ? "red" : ""}" aria-label="${escape(rankName(c.r) + " " + c.s)}"><span translate="no">${chipFace(c)}</span><span aria-hidden="true">×</span></button>`;
-// Removing a chip keeps focus among the chips, or on Undo when none are left.
-function refocusChips(preview, removedId) {
-  (
-    preview.querySelector(`[data-remove-card="${CSS.escape(removedId)}"]`) ||
-    preview.querySelector("button") ||
-    $("undo-selection")
-  ).focus({ preventScroll: true });
-}
-function renderSelectionPreview(legal) {
-  const preview = $("selection-preview");
-  preview.hidden = !selected.size || !!room?.spectator;
-  preview.dataset.valid = String(
-    owesTribute() ? tributeReady() : legal.length > 0,
-  );
-  const previewHTML = `<span class="preview-caption">Selected · Tap to Remove</span><div class="selection-chips">${selectedCards().map(selectionChipHTML).join("")}</div>`;
-  if (selectionPreviewHTML === previewHTML) return;
-  selectionPreviewHTML = previewHTML;
-  const focused = document.activeElement?.dataset?.removeCard;
-  preview.innerHTML = previewHTML;
-  if (focused) refocusChips(preview, focused);
-}
 function renderActions() {
   grouping.refreshControls();
   const legal = legalSelection();
@@ -977,8 +986,9 @@ function renderActions() {
   $("turn-indicator").textContent = feedback.label;
   $("turn-indicator").dataset.state = feedback.state;
   $("selection-label").textContent = selectionLabel(legal, feedback);
-  renderSelectionPreview(legal);
-  document.querySelector(".action-bar").dataset.state = feedback.state;
+  const bar = document.querySelector(".action-bar");
+  bar.dataset.state = feedback.state;
+  bar.dataset.choosing = String(selected.size > 0);
 }
 // The Neural AI's weights load on first use. Until they arrive no AI turn is
 // scheduled; if they cannot load, Hard plays in its place.
@@ -1145,7 +1155,7 @@ const tutorial = createTutorial({
   },
   finishLabel: () =>
     mode === "practice" && game.phase === "ready"
-      ? "Deal a Practice Hand ↗"
+      ? "Deal a Practice Hand"
       : "Back to Table",
 });
 $("takeback-btn").onclick = () => {
@@ -1325,7 +1335,7 @@ function dailyFirstTry(outcome, first) {
 function renderDailyResult(center, result) {
   const outcome = dailyOutcome(result);
   const first = dailyResults.record(game.daily, outcome);
-  center.innerHTML = `<p class="played-by"><span>Daily Deal</span> · <span translate="no">${game.daily}</span></p><p class="table-title">You finished ${placeName(outcome.yourPlace)}, your partner ${placeName(outcome.partnerPlace)}.</p><p class="table-subtitle">${levelsText(outcome.levels)}</p>${dailyFirstTry(outcome, first)}<div class="start-actions"><button id="daily-share" class="gold-btn">Copy Result</button><button id="daily-done" class="quiet">Back to Practice</button></div>`;
+  center.innerHTML = `<p class="played-by"><span>Daily Deal</span> · <span translate="no">${game.daily}</span></p><p class="table-title">You finished ${placeName(outcome.yourPlace)}, your partner ${placeName(outcome.partnerPlace)}.</p><p class="table-subtitle">${levelsText(outcome.levels)}</p>${dailyFirstTry(outcome, first)}<div class="start-actions"><button id="daily-share" class="gold-btn">Copy Result</button>${reviewButtonHTML()}<button id="daily-done">Back to Practice</button></div>`;
   $("last-action").textContent = finishingOrder(result);
   status("Everyone gets these same cards today. A new deal arrives tomorrow.");
 }
@@ -1373,14 +1383,6 @@ async function copyInvite(spectator = false) {
     );
   }
 }
-function removeChip(chip) {
-  selectionHistory.remember(selected, declared);
-  selected.delete(chip.dataset.removeCard);
-  declared = "";
-  preferences.selection();
-  renderSelection();
-}
-// Shift-click selects every card between the last card picked and this one.
 function selectRange(card, id) {
   const cards = [
     ...card.closest("#hand, #grouped-cards").querySelectorAll("[data-card]"),
@@ -1412,6 +1414,9 @@ const PAGE_ACTIONS = {
   },
   leave: () => leaveConfirmation(),
   "see-results": showResults,
+  "play-online": () => showOnline(),
+  "review-hand": () => handReview.open(),
+  "turn-timer": () => $("turn-clock-btn").click(),
   "another-room": () => {
     net?.forget();
     resetPractice();
@@ -1441,8 +1446,6 @@ const CLICK_TARGETS = [
   ["[data-action]", (el) => PAGE_ACTIONS[el.dataset.action]?.()],
 ];
 document.addEventListener("click", (e) => {
-  const chip = e.target.closest("[data-remove-card]");
-  if (chip && !busy) return removeChip(chip);
   const card = e.target.closest("[data-card]");
   if (card) return pickCard(card, e.shiftKey);
   for (const [selector, handle] of CLICK_TARGETS) {
@@ -1668,6 +1671,14 @@ const emotes = createEmotes({
   },
   onError: showError,
 });
+const handReview = createHandReview({
+  getGame: () => game,
+  getKey: finalPlayKey,
+  playerName,
+  cardHTML,
+  escape,
+  showModal: modal,
+});
 const playedHistory = createPlayedHistory({
   getGame: () => game,
   playerName,
@@ -1769,6 +1780,10 @@ const preferences = createPreferences({
   onChange: () => render(),
   getPace: () => speed,
   setPace: setSpeed,
+});
+$("table-menu").addEventListener("click", (event) => {
+  if (event.target.closest("button:not(#sound-btn)"))
+    $("table-menu").hidePopover();
 });
 $("sound-btn").onclick = () => preferences.toggleSound();
 $("settings-btn").onclick = () => preferences.open();

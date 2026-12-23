@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
-import { clientFiles as files, contentTypes as types } from "./assets.mjs";
+import { clientFiles as files, contentType, isBinary } from "./assets.mjs";
 const assets = Object.fromEntries(
   files.map((file) => [
     "/" + file,
     {
-      body: readFileSync("dist/" + file, "utf8"),
-      type: types[file.split(".").pop()],
+      body: readFileSync("dist/" + file, isBinary(file) ? "base64" : "utf8"),
+      type: contentType(file),
+      base64: isBinary(file),
     },
   ]),
 );

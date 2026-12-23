@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { contentType } from "./assets.mjs";
 
 // A reproducible offline practice demo built from the same UI and engine as the website.
 const { outputFiles } = await build({
@@ -11,9 +12,17 @@ const { outputFiles } = await build({
   write: false,
 });
 let html = readFileSync("dist/index.html", "utf8");
+// The page is one file, so its fonts and pictures are written into the styles.
+const dataURI = (file) =>
+  `url(data:${contentType(file)};base64,${readFileSync("dist/" + file, "base64")})`;
+const inlineStyles = (file) =>
+  readFileSync("dist/" + file, "utf8").replace(
+    /url\("?((?:art|fonts)\/[\w./-]+)"?\)/g,
+    (_, asset) => dataURI(asset),
+  );
 html = html.replace(
-  /<link[^>]+href="style.css"[^>]*>/,
-  "<style>" + readFileSync("dist/style.css", "utf8") + "</style>",
+  /<link[^>]+href="([\w-]+\.css)"[^>]*>/g,
+  (_, file) => "<style>" + inlineStyles(file) + "</style>",
 );
 html = html.replace(
   /<script type="module" src="boot.js"><\/script>/,
@@ -27,8 +36,8 @@ html = html.replace(
   'disabled title="Online rooms require the local or hosted server." id="online-mode"',
 );
 html = html.replace(
-  '<main id="main">',
-  '<main id="main"><p class="practice-notice">Offline Demo · AI Practice / 离线演示 · 人机练习</p>',
+  '<p id="practice-notice"',
+  '<p class="practice-notice">Offline Demo · AI Practice / 离线演示 · 人机练习</p><p id="practice-notice"',
 );
 mkdirSync("demo", { recursive: true });
 writeFileSync("demo/guandan-demo.html", html);

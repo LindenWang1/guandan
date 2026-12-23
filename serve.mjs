@@ -1,4 +1,4 @@
-import { clientFiles } from "./assets.mjs";
+import { clientFiles, contentType } from "./assets.mjs";
 import http from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -38,14 +38,7 @@ http
         res.writeHead(404);
         return res.end("Not found");
       }
-      res.setHeader(
-        "Content-Type",
-        name.endsWith(".html")
-          ? "text/html; charset=utf-8"
-          : name.endsWith(".css")
-            ? "text/css; charset=utf-8"
-            : "text/javascript; charset=utf-8",
-      );
+      res.setHeader("Content-Type", contentType(name));
       res.setHeader("Cache-Control", "no-cache");
       res.end(await readFile(path.join(root, name)));
     } catch (e) {
