@@ -15,6 +15,17 @@ function swallowNextClick() {
   setTimeout(() => document.removeEventListener("click", stop, true), 0);
 }
 
+// Points along the line the pointer travelled, so a fast sweep skips nothing.
+const PATH_STEP = 8;
+function pathTo({ x, y }, { clientX, clientY }) {
+  const steps =
+    Math.ceil(Math.hypot(clientX - x, clientY - y) / PATH_STEP) || 1;
+  return Array.from({ length: steps }, (_, i) => [
+    x + ((clientX - x) * (i + 1)) / steps,
+    y + ((clientY - y) * (i + 1)) / steps,
+  ]);
+}
+
 export function installCardSwipe({ root, canPick, begin, apply }) {
   let sweep = null;
   root.addEventListener("pointerdown", (event) => {
@@ -25,11 +36,17 @@ export function installCardSwipe({ root, canPick, begin, apply }) {
       last: card,
       adding: card.getAttribute("aria-pressed") !== "true",
       moved: false,
+      x: event.clientX,
+      y: event.clientY,
     };
   });
   root.addEventListener("pointermove", (event) => {
     if (!sweep) return;
-    const card = cardAt(event.clientX, event.clientY);
+    for (const [x, y] of pathTo(sweep, event)) reach(cardAt(x, y));
+    sweep.x = event.clientX;
+    sweep.y = event.clientY;
+  });
+  function reach(card) {
     if (!card || card === sweep.last || !root.contains(card)) return;
     if (!sweep.moved) {
       sweep.moved = true;
@@ -38,7 +55,7 @@ export function installCardSwipe({ root, canPick, begin, apply }) {
     }
     sweep.last = card;
     apply(card.dataset.card, sweep.adding);
-  });
+  }
   const finish = () => {
     if (sweep?.moved) swallowNextClick();
     sweep = null;

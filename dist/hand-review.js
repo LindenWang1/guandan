@@ -10,22 +10,23 @@
 
 import { Game, chooseAI, deck, label, moves } from "./engine.js";
 import { chooseExpert } from "./expert-ai.js";
+import { seededRandom } from "./daily-deal.js";
 
 const SEATS = [0, 1, 2, 3];
 const CARDS_PER_SEAT = 27;
 export const ENDED = ["round-over", "game-over"];
 
-// A first look at every difference, then a longer one at the widest gaps. The
-// second look uses fresh deals: a gap picked because it looked large on the
-// first ones would otherwise be overstated.
-export const REVIEW_EFFORT = Object.freeze({
-  scan: 14,
-  confirm: 60,
-  finalists: 4,
-});
+// Every difference gets a first look. Any that shows a gap is then measured
+// again on fresh deals, and only that second result counts: a gap noticed
+// because it looked large would otherwise be overstated.
+export const REVIEW_EFFORT = Object.freeze({ look: 30, confirm: 90 });
+const WORTH_CONFIRMING = 0.2;
 // A gap counts once it clears both of these.
 const MIN_SWING = 0.25;
 const MIN_ERRORS = 2;
+// At Ace a win ends the match, which is worth more than any promotion.
+export const MATCH_VALUE = 4;
+const ACE = 14;
 
 const idsOf = (move) => move.cards.map((c) => c.id);
 const sameChoice = (a, b) => (a?.key ?? null) === (b?.key ?? null);
@@ -59,6 +60,8 @@ function openingPosition(game) {
     level: game.level,
     levels: [game.level, game.level],
     hands: openingHands(game),
+    declarer: game.result?.levelTeam ?? 0,
+    tributes: game.tributes ?? [],
     turn: game.playedCards[0].player,
   });
   return opening;
@@ -104,6 +107,21 @@ export function yourDecisions(game) {
 
 // ---------- Playing a choice out ----------
 
+// Tribute changes hands face up, so everyone knows who holds those cards
+// until they are played.
+function knownHolders(position, seen) {
+  const holders = new Map();
+  for (const { to, card } of position.tributes)
+    if (card && !seen.has(card.id)) holders.set(card.id, { to, card });
+  return [...holders.values()].filter(({ to }) => to !== 0);
+}
+function shuffle(cards, random) {
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
+}
 // The position with the three hands you could not see dealt afresh.
 export function dealUnseen(position, random) {
   const table = copyOf(position);
@@ -113,18 +131,27 @@ export function dealUnseen(position, random) {
       ...position.playedCards.flatMap((entry) => entry.move.cards),
     ].map((c) => c.id),
   );
-  const unseen = deck().filter((c) => !seen.has(c.id));
-  for (let i = unseen.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
+  const holders = knownHolders(position, seen);
+  for (const { card } of holders) seen.add(card.id);
+  const unseen = shuffle(
+    deck().filter((c) => !seen.has(c.id)),
+    random,
+  );
+  for (const seat of [1, 2, 3]) {
+    const known = holders.filter(({ to }) => to === seat).map((h) => h.card);
+    const open = position.hands[seat].length - known.length;
+    table.hands[seat] = [...known, ...unseen.splice(0, open)];
   }
-  for (const seat of [1, 2, 3])
-    table.hands[seat] = unseen.splice(0, position.hands[seat].length);
   return table;
 }
 const choose = (table, seat, move) =>
   move ? table.play(seat, idsOf(move), move.key) : table.pass(seat);
 
+// Levels the winners gain. The level team's 1–4 finish at Ace gains nothing.
+function valueOf({ gameWon, winner, delta, levelTeam }, level) {
+  if (gameWon) return MATCH_VALUE;
+  return level === ACE && winner === levelTeam ? 0 : delta;
+}
 // Plays to the end and gives the levels your team gains, or loses. Pauses
 // after every move so the page can stay responsive.
 function* playOut(position, move) {
@@ -134,8 +161,8 @@ function* playOut(position, move) {
     choose(table, table.turn, chooseAI(table, table.turn, "hard"));
     yield;
   }
-  const { winner, delta } = table.result;
-  return winner === 0 ? delta : -delta;
+  const value = valueOf(table.result, table.level);
+  return table.result.winner === 0 ? value : -value;
 }
 // Both choices meet the same deals, so luck in the cards cancels out.
 function* compare(decision, deals, random) {
@@ -155,61 +182,88 @@ export function summarize(gaps) {
   return { swing, error: Math.sqrt(variance / gaps.length) };
 }
 function verdictOf({ swing, error }) {
-  if (Math.abs(swing) < Math.max(MIN_SWING, MIN_ERRORS * error)) return "even";
+  if (Math.abs(swing) < Math.max(MIN_SWING, MIN_ERRORS * error)) return "close";
   return swing > 0 ? "better" : "worse";
 }
 
 // ---------- The review ----------
 
+// The same hand always gets the same review.
+const seedOf = (game) =>
+  game.playedCards.flatMap((entry) => idsOf(entry.move)).join();
+
+function* judge(turn, effort, random, onDeal) {
+  function* measure(deals) {
+    const work = compare(turn, deals, random);
+    let step = work.next();
+    for (; !step.done; step = work.next()) yield onDeal();
+    return { ...summarize(step.value), deals };
+  }
+  const look = yield* measure(effort.look);
+  if (Math.abs(look.swing) < WORTH_CONFIRMING)
+    return { ...look, verdict: "close" };
+  const confirmed = yield* measure(effort.confirm);
+  return { ...confirmed, verdict: verdictOf(confirmed) };
+}
+// What the dialog shows of a turn. Plain data, so a worker can send it.
+const turnView = ({
+  position,
+  yours,
+  expert,
+  verdict,
+  swing,
+  error,
+  deals,
+}) => ({
+  hand: position.hands[0],
+  level: position.level,
+  trick: position.trick,
+  yours,
+  expert,
+  verdict,
+  swing,
+  error,
+  deals,
+});
+// The parts of a game a review needs, ready to be sent to a worker.
+export const reviewInput = ({
+  round,
+  level,
+  phase,
+  hands,
+  playedCards,
+  result,
+  tributes,
+}) => ({ round, level, phase, hands, playedCards, result, tributes });
+
 // Yields a number from 0 to 1 as it works and returns the finished review.
 export function* reviewHand(
   game,
-  { random = Math.random, effort = REVIEW_EFFORT } = {},
+  { random = seededRandom(seedOf(game)), effort = REVIEW_EFFORT } = {},
 ) {
   const turns = [];
   for (const decision of yourDecisions(game)) {
     const expert = chooseExpert(decision.position, 0);
     const agreed = sameChoice(decision.yours, expert);
-    turns.push({ ...decision, expert, verdict: agreed ? "agreed" : "even" });
+    turns.push({ ...decision, expert, verdict: agreed ? "agreed" : null });
     yield 0;
   }
-  const different = turns.filter((turn) => turn.verdict !== "agreed");
-  const finalists = Math.min(effort.finalists, different.length);
-  const total =
-    different.length * effort.scan + finalists * effort.confirm || 1;
-  let done = 0;
-  function* measure(turn, deals) {
-    const work = compare(turn, deals, random);
-    for (let step = work.next(); ; step = work.next()) {
-      if (step.done) {
-        done += deals;
-        return summarize(step.value);
-      }
-      yield done / total;
-    }
+  const different = turns.filter((turn) => !turn.verdict);
+  for (const [i, turn] of different.entries()) {
+    const progress = () => i / different.length;
+    Object.assign(turn, yield* judge(turn, effort, random, progress));
   }
-  for (const turn of different)
-    turn.firstLook = yield* measure(turn, effort.scan);
-  const widest = [...different]
-    .sort((a, b) => Math.abs(b.firstLook.swing) - Math.abs(a.firstLook.swing))
-    .slice(0, finalists);
-  for (const turn of widest) {
-    Object.assign(turn, yield* measure(turn, effort.confirm));
-    turn.verdict = verdictOf(turn);
-  }
-  return finishedReview(turns, effort);
+  return finishedReview(turns.map(turnView));
 }
-const swingOf = (turn) => turn.swing ?? 0;
-function finishedReview(turns, effort) {
+function finishedReview(turns) {
   const ranked = turns
     .filter((turn) => ["better", "worse"].includes(turn.verdict))
-    .sort((a, b) => swingOf(a) - swingOf(b));
+    .sort((a, b) => a.swing - b.swing);
   return {
     turns,
     agreed: turns.filter((turn) => turn.verdict === "agreed").length,
     costliest: ranked.find((turn) => turn.verdict === "worse") ?? null,
     best: ranked.findLast((turn) => turn.verdict === "better") ?? null,
-    deals: effort.confirm,
   };
 }
 export const choiceLabel = (move) => (move ? label(move) : "Pass");

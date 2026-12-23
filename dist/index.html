@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>Guandan — The Partnership Table</title>
+    <title>Guandan: The Partnership Table</title>
     <meta
       name="description"
       content="Play Guandan online with friends or practice with an AI partner. A four-player partnership card game with wild cards, bombs, tribute, and the climb to Ace."
@@ -31,6 +31,7 @@
       <section class="score-strip" aria-label="Score">
         <div class="team-score" data-team="a">
           <span class="team-title">Your Team</span
+          ><span class="team-short">Us</span
           ><small id="our-names">You & Jade</small
           ><strong id="our-level">2</strong>
         </div>
@@ -44,6 +45,7 @@
         <div class="team-score opponents" data-team="b">
           <strong id="their-level">2</strong
           ><span class="team-title">Opponents</span
+          ><span class="team-short">Them</span
           ><small id="their-names" translate="no">River & Lotus</small>
         </div>
       </section>
@@ -78,13 +80,23 @@
           ><button id="online-mode" aria-pressed="false">Online 2v2</button>
         </div>
         <button id="new-btn">New Game</button
+        ><button id="daily-switch" data-action="daily">Today’s Deal</button
         ><button id="room-btn" hidden>Room Details</button
         ><button id="scoreboard-btn">Scoreboard</button
         ><button id="history-btn">Hand History</button
         ><button id="rules-btn">How to Play</button
+        ><button data-action="combinations">Combinations</button
         ><button id="settings-btn">Settings</button
         ><button data-action="turn-timer">Turn Timer</button
-        ><button id="sound-btn" aria-pressed="false">Sound Off</button>
+        ><button id="sound-btn" aria-pressed="false">Sound Off</button
+        ><button
+          type="button"
+          class="language-toggle"
+          data-language-toggle
+          aria-label="Switch to Chinese"
+        >
+          中文
+        </button>
         <p id="practice-notice" class="practice-notice" hidden>
           Practice saved on this device.
         </p>
@@ -184,7 +196,7 @@
               ><span id="selection-label"
                 >Select cards to make a combination</span
               >
-              <p id="status" role="status" aria-live="polite">
+              <p id="status">
                 Take your seat. Your partner is across the table.
               </p>
               <select
@@ -213,6 +225,14 @@
         </section>
       </div>
     </main>
+    <p
+      id="table-news"
+      class="visually-hidden"
+      role="log"
+      aria-live="polite"
+      aria-atomic="true"
+      aria-label="Table news"
+    ></p>
     <div id="toast" role="status" aria-live="polite" hidden>
       <span id="toast-text"></span
       ><button
@@ -224,7 +244,7 @@
     </div>
     <dialog id="modal" aria-labelledby="modal-title">
       <div class="modal-header">
-        <h2 id="modal-title"></h2>
+        <h2 id="modal-title" tabindex="-1"></h2>
         <button
           type="button"
           class="language-toggle"

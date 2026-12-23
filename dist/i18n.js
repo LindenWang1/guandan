@@ -50,7 +50,6 @@ export const messages = {
   Played: "出牌",
   Passes: "不出",
   "Cards on Table": "本轮出牌",
-  "Played These Cards": "打出了这些牌",
   "To Play": "正在出牌",
   Passed: "已不出",
   Finished: "已出完",
@@ -63,13 +62,9 @@ export const messages = {
   "Playing a sample turn cue.": "正在播放回合提示音。",
   "Audio is unavailable. Check your browser or device sound settings.":
     "音频不可用，请检查浏览器或设备的声音设置。",
-  "Selected cards": "已选牌",
-  "Selected · Tap to Remove": "已选牌 · 点击移除",
   Undo: "撤销",
   "Undo Selection": "撤销选牌",
   "Last Play": "上次出牌",
-  "Tip: Drag across cards to pick several, or Shift-click a range. Undo changes only your selection.":
-    "提示：在牌上拖动可一次选多张，按住 Shift 点击可选连续的牌。撤销仅影响选牌。",
 
   Settings: "设置",
   "Table Settings": "牌桌设置",
@@ -123,8 +118,6 @@ export const messages = {
     "观战中 · 所有手牌均保密，可查看牌桌及出牌记录。",
   "Watching live · All hands are private.": "实时观战 · 所有手牌均保密。",
   "Live Table": "实时牌桌",
-  "Team A wins.": "甲队获胜。",
-  "Team B wins.": "乙队获胜。",
   "Keep the Table Moving": "保持牌局进行",
   "Auto-Play Absent Seats": "离线座位自动出牌",
   "After 1 Minute": "1 分钟后",
@@ -167,7 +160,6 @@ export const messages = {
   "Waiting for Your Turn": "等待你的回合",
   "You can organize your hand while you wait.": "等待时可以整理手牌。",
   "Select cards to play.": "请选择要出的牌。",
-  "Choose a valid combination.": "请选择合法的牌型。",
   "Match Ended": "比赛结束",
   "Find a new table to play again.": "请选择新牌桌继续游戏。",
   Reconnecting: "正在重连",
@@ -205,18 +197,11 @@ export const messages = {
   Reconnect: "重新连接",
   "Find a Table": "选择牌桌",
   "To Beat": "当前牌型",
-  "Your Next Play": "下一次出牌",
-  "Any Legal Combination": "任意合法牌型",
   Matches: "比赛场数",
   Wins: "获胜场数",
   "Current Win Streak": "当前连胜",
   "Reconnect before playing.": "请重新连接后再出牌。",
-  "Preview selection": "所选手牌",
-  "Your partner has the table.": "搭档占先。",
-  "Practice saved. Continue from your last hand.": "已恢复上次练习进度。",
   "Room unavailable. Choose another table.": "房间不可用，请选择其他牌桌。",
-  "Your last action could not be confirmed. Reconnecting…":
-    "上次操作尚未确认，正在重连…",
 
   "Group Selected": "组合所选牌",
   "Release Group": "拆开组合",
@@ -224,7 +209,6 @@ export const messages = {
   "Move Group Right": "组合右移",
   "Reset Groups": "重置分组",
   "Group As": "组合牌型",
-  "Ungrouped Cards": "未分组手牌",
   "Grouped Cards": "已分组手牌",
   "Saved for later. Select a group name when you want to play it.":
     "组合已暂存。需要出牌时，点击组合名称即可选中。",
@@ -248,7 +232,6 @@ export const messages = {
   Partner: "搭档",
   "Your seat": "你的座位",
   "Your Hand": "你的手牌",
-  "Counterclockwise ↺": "逆时针出牌 ↺",
   "Guandan card table": "掼蛋牌桌",
   Clear: "清除",
   Hint: "提示",
@@ -258,10 +241,7 @@ export const messages = {
   "Sending…": "发送中…",
   "Declare Combination": "选择牌型声明",
   "Close dialog": "关闭对话框",
-  "Select cards · H for hint · P to pass": "选择手牌 · H 提示 · P 不出",
   "Select cards to make a combination": "选择手牌组成牌型",
-  "These cards cannot beat the table. Try Hint.":
-    "所选手牌无法压过当前牌型，请试试提示。",
   // Interactive tutorial.
   "Your Table": "你的牌桌",
   "Guandan is played by four people in two teams. Your partner sits opposite you; in AI Practice that is Jade.":
@@ -336,7 +316,6 @@ export const messages = {
   Check: "检查",
   "Skip Tutorial": "跳过教程",
   "Learn to Play": "新手教程",
-  "Today's Deal": "今日牌局",
   "Daily Deal": "每日牌局",
   "Copy Result": "复制战绩",
   "Back to Practice": "返回练习",
@@ -370,23 +349,15 @@ export const messages = {
   "Auto-Group found nothing to group.": "一键理牌：没有可组合的牌。",
   "No bombs in your hand.": "你的手牌中没有炸弹。",
   "No straight flush in your hand.": "你的手牌中没有同花顺。",
-  "Play the long game.": "默契配合，携手升级。",
-  "Help your partner finish first.": "帮助搭档率先出完手牌。",
   "Hand History": "出牌记录",
   "Around the Table": "牌局记录",
   "Your hand history begins after the deal.": "发牌后即可查看出牌记录。",
   "Your cards appear here after the deal.": "发牌后，你的手牌将在这里显示。",
-  "Your cards will appear here after the deal.":
-    "发牌后，你的手牌将在这里显示。",
   "You’re out. Cheer on your partner.": "你已出完手牌，为搭档加油！",
   "27 cards to begin": "起手 27 张",
   "108 Cards · 4 Players · 2 Teams": "108 张牌 · 4 位玩家 · 2 支队伍",
   "A good hand. A better partnership.": "好牌在手，默契在心。",
-  "Climb together from 2 to Ace.": "从 2 到 A，携手闯关。",
   "Deal a Practice Hand": "开始练习",
-  "Deal the First Hand": "开始发牌",
-  "Play with an AI partner, or choose Online 2v2 to invite friends.":
-    "与电脑搭档练习，或选择在线 2 对 2 邀请好友。",
   "Take your seat. Your partner is across the table.":
     "请入座，你的搭档就在对面。",
   "The table is yours.": "轮到你领出。",
@@ -400,24 +371,14 @@ export const messages = {
   "Back to 2": "降回 2",
   "Your partner is winning this trick. Pass to let it stand, or play over it.":
     "搭档当前领先。可以选择不出，也可以压过搭档。",
-  "Hint: Pass. Your partner is winning this trick.":
-    "提示：不出。搭档当前领先。",
-  "Hint: Pass. Save your cards for a better moment.":
-    "提示：不出。留着牌等待更好的时机。",
   "Waiting for tribute returns.": "等待其他玩家还贡。",
   "Your hand is ready. Waiting for the other players to return tribute.":
     "手牌已就绪，等待其他玩家还贡。",
   "The highest tribute payer will lead.": "进贡牌较大的一方先出。",
-  "Room Closed": "房间已关闭",
-  "A player left the table.": "有玩家离开了牌桌。",
   "Create another room to play again.": "创建新房间，再来一局。",
   "Find a New Table": "创建新牌桌",
   "This match has ended. You can start a new room or practice.":
     "本场比赛已结束，可以创建新房间或进行练习。",
-  "Match Complete": "比赛结束",
-  "Your team wins.": "我方获胜！",
-  "Opponents win.": "对方获胜。",
-  "The climb to Ace is complete.": "成功打过 A，赢得比赛！",
   "Deal Next Hand": "发下一局",
   "See Results": "查看结果",
   JOKER: "王",
@@ -477,14 +438,8 @@ export const messages = {
   ". Choose an open seat in the lobby to change teams.":
     "。可在大厅选择空位来更换队伍。",
   ". Seats stay fixed for this match.": "。比赛期间座位固定。",
-  "Reloading reconnects to this seat. If someone loses connection, their turn waits for them.":
-    "刷新即可重新连接到此座位。玩家掉线后，牌局会在其回合等待重连。",
-  "The room expires after 24 hours without a game action. Explicitly leaving during a match closes it for everyone.":
-    "房间连续 24 小时无游戏操作后将失效。比赛中主动离开会结束所有人的比赛。",
   "Leave this table?": "离开这张牌桌？",
   "Your seat will become available.": "你的座位将空出，其他玩家可以加入。",
-  "Leaving ends this online match for everyone. You can close the browser instead and return to your seat later.":
-    "主动离开将结束所有人的在线比赛。如需暂离，可关闭浏览器，稍后返回原座位。",
   "Leave & Practice": "离开并练习",
   "A Fresh Climb": "开启新一场",
   "Start a new practice match with both teams on level 2.":
@@ -563,8 +518,6 @@ export const messages = {
     "请领出一组牌，空桌时不能选择不出。",
   "Allow browser storage to keep your seat when reconnecting.":
     "请允许浏览器存储，以便重连时保留座位。",
-  "Online rooms are unavailable on this preview. Please try the published website.":
-    "此预览不支持在线房间，请使用已发布的网站。",
   "Unable to reach the room.": "无法连接房间。",
   "Your previous action is still being confirmed.": "上一次操作仍在确认中。",
   "Use a name between 1 and 18 characters.": "昵称须为 1 至 18 个字符。",
@@ -598,8 +551,6 @@ export const messages = {
   "This room already has four players.": "房间已有四位玩家。",
   "That name is taken at this table. Choose another.":
     "此昵称已被使用，请换一个。",
-  "This match ended because a player left. Create another room.":
-    "有玩家离开，比赛已结束，请创建新房间。",
   "The table changed. Your hand has been refreshed; try your action again.":
     "牌局已有变化，手牌已刷新，请重试。",
   "Seats are fixed once the match starts.": "比赛开始后不能换座。",
@@ -613,7 +564,6 @@ export const messages = {
     "，将你的每一手与专家对比，看看哪几手最关键。",
   "Replaying your turns against Expert…": "正在与专家对比你的每一手…",
   "Same as Expert": "与专家一致",
-  "About Even": "不相上下",
   "Better Than Expert": "优于专家",
   "Cost You Levels": "损失级数",
   "Your turns": "你的出牌",
@@ -625,7 +575,6 @@ export const messages = {
   "You had the lead.": "由你领出。",
   "Your Hand at That Moment": "当时的手牌",
   "You made the same choice as Expert.": "你与专家的选择相同。",
-  "These two choices come out about even.": "两种选择的结果相差不大。",
   "No single turn clearly cost you levels.": "没有哪一手明显损失级数。",
   "The match has already started.": "比赛已开始。",
   "Invalid ready status.": "准备状态无效。",
@@ -637,6 +586,82 @@ export const messages = {
   "Select a card to return.": "请选择一张还贡牌。",
   "The host deals the next hand.": "下一局由房主发牌。",
   "Finish the current hand first.": "请先完成当前牌局。",
+  "Too Close to Call": "难分高下",
+  "The replays did not separate these two choices.":
+    "多次重打后，这两种选择分不出高下。",
+  "At Ace, winning the match counts as 4 levels and a failed attempt as none.":
+    "打 A 时，赢下比赛按 4 级计算，未能过 A 按 0 级计算。",
+  "It empties your hand.": "这手可以出完所有牌。",
+  "Only a bomb can beat this.": "只有炸弹才能压住。",
+  "It is your smallest play that wins.": "这是能压住的最小一手。",
+  "It clears a lot of cards at once.": "一次可以出掉很多牌。",
+  "It clears low cards while you have the lead.": "趁你领出，先走小牌。",
+  "Your partner is winning this trick.": "搭档正领先这一轮。",
+  "Save your cards for a better moment.": "留着牌，等更好的时机。",
+  "Tap Hint again for another option.": "再次点击提示可查看其他选择。",
+  Combinations: "牌型",
+  "To beat the cards on the table, play the same combination with a higher rank, or play a bomb.":
+    "要压过桌上的牌，请出同牌型中更大的牌，或者出炸弹。",
+  Triple: "三张",
+  "Four Jokers": "天王炸",
+  Bomb: "炸弹",
+  "Any one card.": "任意一张牌。",
+  "Two cards of one rank.": "两张点数相同的牌。",
+  "Three cards of one rank.": "三张点数相同的牌。",
+  "A triple and a pair.": "三张加一对。",
+  "Five ranks in a row.": "五张点数相连的牌。",
+  "Three pairs in a row.": "三个相连的对子。",
+  "Two triples in a row.": "两个相连的三张。",
+  "Four or more of one rank. It beats everything above, and more cards beat fewer.":
+    "四张或更多点数相同的牌，可压以上所有牌型，张数多的更大。",
+  "A straight in one suit. It beats bombs of up to five cards.":
+    "同一花色的顺子，大于五张及以下的炸弹。",
+  "All four jokers. Nothing beats it.": "四张王，最大的牌。",
+  "See what beats this": "查看什么牌能压过它",
+  "Two cards need to be a pair.": "两张牌需要是对子。",
+  "Three cards need to share one rank.": "三张牌的点数需要相同。",
+  "Four cards need to share one rank.": "四张牌的点数需要相同。",
+  "Five cards can be a straight, a full house or a bomb.":
+    "五张牌可以是顺子、三带二或炸弹。",
+  "Six cards can be a tube, a plate or a bomb.":
+    "六张牌可以是连对、钢板或炸弹。",
+  "That many cards can only be a bomb.": "这么多张牌只能是炸弹。",
+  "You need a bigger bomb.": "需要更大的炸弹。",
+  "Table news": "牌桌动态",
+  "Today’s Deal": "今日牌局",
+  Us: "我方",
+  Them: "对方",
+  "Your team wins the hand.": "你们队赢得本局。",
+  "Your opponents win the hand.": "对手赢得本局。",
+  "Team A wins the hand.": "A 队赢得本局。",
+  "Team B wins the hand.": "B 队赢得本局。",
+  "You won the match!": "你们赢得了整场比赛！",
+  "Your opponents won the match.": "对手赢得了整场比赛。",
+  "Team A wins the match!": "A 队赢得整场比赛！",
+  "Team B wins the match!": "B 队赢得整场比赛！",
+  "Winning a hand at Ace wins it all.": "打 A 获胜，即赢得整场比赛。",
+  "Everyone has left this table.": "所有玩家都已离开牌桌。",
+  "You have the lead. Play any combination; low cards are a good start.":
+    "由你领出，可出任意牌型，先走小牌通常不错。",
+  "Empty your hand before the other pair does, and climb from level 2 to Ace.":
+    "抢在对手之前出完手牌，从 2 一路打到 A。",
+  "Play with an AI partner, or invite friends to an online table.":
+    "与电脑搭档练习，或邀请好友联机。",
+  "Your partner sits across the table and is played by AI.":
+    "你的搭档坐在对面，由电脑担任。",
+  "Join Your Friends’ Table": "加入好友的牌桌",
+  "Tell the table your name and take a seat.": "填写你的名字，然后入座。",
+  "You’re at the table.": "你已入座。",
+  "Online tables are not available here.": "此页面不支持联机牌桌。",
+  "Tip: drag across your cards to pick several at once.":
+    "提示：在牌上拖动可一次选多张。",
+  "An AI will take over your seat so the others can finish. You can sit down again later with the room code.":
+    "电脑会接替你的座位，让其他人继续。之后可用房间号重新入座。",
+  "The room expires after 24 hours without a game action. If you leave during a match, an AI plays on in your seat.":
+    "房间在 24 小时无操作后过期。比赛中离开时，电脑会接替你的座位。",
+  "This match has ended. Create another room.":
+    "本场比赛已结束，请创建新房间。",
+  "This match has ended.": "本场比赛已结束。",
   "Unknown action.": "未知操作。",
   "Another player acted at the same time. Refreshing the table; please try again.":
     "其他玩家同时进行了操作，正在刷新牌桌，请重试。",
@@ -676,6 +701,24 @@ export function combo(text) {
 const ordinal = (s) =>
   ({ "1st": "头游", "2nd": "二游", "3rd": "三游", "4th": "末游" })[s] || s;
 const patterns = [
+  [
+    /^(.+) played (.+)\.$/,
+    (_, who, move) => `${messages[who] || who}出 ${combo(move)}。`,
+  ],
+  [/^(.+) passed\.$/, (_, who) => `${messages[who] || who}不出。`],
+  [
+    /^(.+) takes over from (.+)\.$/,
+    (_, now, before) => `${now} 接替 ${before} 继续比赛。`,
+  ],
+  [
+    /^Play a higher (.+) or a bomb, or pass\.$/,
+    (_, type) => `请出更大的${combo(type)}或炸弹，也可以不出。`,
+  ],
+  [
+    /^You need a (higher )?(.+) or a bomb\.$/,
+    (_, higher, type) => `需要${higher ? "更大的" : ""}${combo(type)}或炸弹。`,
+  ],
+  [/^That makes (\d+) days in a row\.$/, (_, n) => `已连续 ${n} 天完成。`],
   [/^Hand (\d+)$/, (_, n) => `第 ${n} 局`],
   [/^Playing Level (.+)$/, (_, r) => `当前级数 ${r}`],
   [/^(.+)♥ is wild$/, (_, r) => `${r}♥ 为逢人配`],
@@ -740,16 +783,17 @@ const patterns = [
     (_, n, verdict) => `第 ${n} 手：${messages[verdict] || verdict}`,
   ],
   [
-    /^Your choice was worth about (.+) levels more than Expert’s\.$/,
-    (_, n) => `你的选择平均比专家多得约 ${n} 级。`,
+    /^Your choice was worth about (.+) levels more than Expert’s, give or take (.+)\.$/,
+    (_, n, m) => `你的选择平均比专家多得约 ${n} 级，误差约 ${m} 级。`,
   ],
   [
-    /^Expert’s choice was worth about (.+) levels more\.$/,
-    (_, n) => `专家的选择平均多得约 ${n} 级。`,
+    /^Expert’s choice was worth about (.+) levels more, give or take (.+)\.$/,
+    (_, n, m) => `专家的选择平均多得约 ${n} 级，误差约 ${m} 级。`,
   ],
   [
-    /^Averaged over (\d+) replays, with the cards you could not see dealt at random each time\.$/,
-    (_, n) => `重打 ${n} 次的平均结果，每次随机分配你看不到的牌。`,
+    /^Averaged over (\d+) replays\. Hard AI plays every seat from here, and the cards you could not place are dealt at random each time\.$/,
+    (_, n) =>
+      `重打 ${n} 次的平均结果。之后各家均由困难电脑出牌，你无法确定的牌每次随机分配。`,
   ],
   [/^Return one card to (.+)\.$/, (_, name) => `向 ${name} 还一张牌。`],
   [/^(.+) PLAYED$/, (_, name) => `${name === "You" ? "你" : name} 出牌`],
@@ -788,9 +832,9 @@ const patterns = [
       `${kind === "Bomb" ? "炸弹" : "同花顺"} ${i}/${n}：${combo(move)}${suit}。再次点击查看下一个。`,
   ],
   [
-    /^Hint: (.+)\. (Your partner is ahead; consider passing\.|Tap Hint again for another option\.)$/,
-    (_, move, s) =>
-      `提示：${combo(move)}。${s.startsWith("Your") ? "搭档当前领先，可以考虑不出。" : "再次点击提示可查看其他选择。"}`,
+    /^Hint: (.+?)\. (.+)$/,
+    (_, move, reason) =>
+      `提示：${messages[move] || combo(move)}。${messages[reason] || reason}`,
   ],
   [
     /^Playing (.+)\. (.+)♥ is wild\.$/,
@@ -854,14 +898,14 @@ const TRANSLATED_ATTRIBUTES = ["placeholder", "aria-label", "title"];
 // What the page and the language button say while each language is showing.
 const LANGUAGE_LABELS = {
   en: {
-    documentTitle: "Guandan — The Partnership Table",
+    documentTitle: "Guandan: The Partnership Table",
     toggleText: "中文",
     toggleLang: "zh-CN",
     toggleAriaLabel: "Switch to Chinese",
     toggleTitle: "Language: English → 中文",
   },
   "zh-CN": {
-    documentTitle: "掼蛋 — 四人同桌，搭档同行",
+    documentTitle: "掼蛋：四人同桌，搭档同行",
     toggleText: "English",
     toggleLang: "en",
     toggleAriaLabel: "切换为英文",

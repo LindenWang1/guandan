@@ -117,7 +117,7 @@ test("the review never looks at cards you could not see", () => {
   );
   // Swapping the hidden hands changes nothing about the result.
   const hidden = { ...game, hands: [game.hands[0], [], [], []] };
-  const effort = { scan: 2, confirm: 2, finalists: 1 };
+  const effort = { look: 2, confirm: 2 };
   const swings = (g) =>
     finish(reviewHand(g, { random: seeded(9), effort })).turns.map(
       (turn) => turn.swing,
@@ -128,7 +128,7 @@ test("the review never looks at cards you could not see", () => {
 test("a review leaves the game untouched and accounts for every turn", () => {
   const { game } = playedHand(8);
   const before = JSON.stringify(game);
-  const effort = { scan: 2, confirm: 4, finalists: 2 };
+  const effort = { look: 2, confirm: 4 };
   const review = finish(reviewHand(game, { random: seeded(2), effort }));
   assert.equal(JSON.stringify(game), before);
   assert.equal(review.turns.length, yourDecisions(game).length);
@@ -138,6 +138,39 @@ test("a review leaves the game untouched and accounts for every turn", () => {
   );
   if (review.costliest) assert.ok(review.costliest.swing < 0);
   if (review.best) assert.ok(review.best.swing > 0);
+});
+
+test("the same hand always gets the same review", () => {
+  const { game } = playedHand(8);
+  const effort = { look: 2, confirm: 4 };
+  const review = () => finish(reviewHand(game, { effort }));
+  assert.deepEqual(review(), review());
+});
+
+test("a gap is only called when fresh deals confirm it", () => {
+  const { game } = playedHand(8);
+  const effort = { look: 4, confirm: 6 };
+  for (const turn of finish(reviewHand(game, { effort })).turns) {
+    if (turn.verdict === "agreed") continue;
+    assert.ok(["close", "better", "worse"].includes(turn.verdict));
+    if (turn.verdict !== "close") {
+      assert.equal(turn.deals, effort.confirm);
+      assert.ok(Math.abs(turn.swing) >= 2 * turn.error);
+    }
+  }
+});
+
+test("a card seen in tribute stays with its holder until it is played", () => {
+  const { game } = playedHand(6);
+  const { position } = yourDecisions(game)[0];
+  const card = position.hands[2][0];
+  position.tributes = [{ kind: "pay", from: 1, to: 2, card }];
+  for (let seed = 1; seed < 12; seed++) {
+    const { hands } = dealUnseen(position, seeded(seed));
+    assert.ok(hands[2].some((c) => c.id === card.id));
+    const dealt = hands.flat();
+    assert.equal(new Set(dealt.map((c) => c.id)).size, dealt.length);
+  }
 });
 
 test("the average gap comes with its margin of error", () => {

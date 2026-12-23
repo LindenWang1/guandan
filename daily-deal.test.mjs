@@ -105,7 +105,7 @@ test("Daily Deal results read naturally in Chinese", () => {
     "你是头游，对家是三游。",
   );
   assert.equal(translate("Your team went up 1 level."), "你们队升了 1 级。");
-  assert.equal(translate("Today's Deal"), "今日牌局");
+  assert.equal(translate("Today’s Deal"), "今日牌局");
   assert.equal(
     translate("Your first try today counts:"),
     "今天以第一次的成绩为准：",

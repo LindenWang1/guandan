@@ -9,74 +9,42 @@ import { translate } from "./dist/i18n.js";
 import { EMOTES } from "./dist/emotes.js";
 import { createTurnClock } from "./dist/turn-clock-ui.js";
 import { createScoreboard } from "./dist/scoreboard-ui.js";
-test("final scoreboard opens once, waits for other menus, and respects reduced motion", async () => {
-  const previousDocument = globalThis.document,
-    previousMedia = globalThis.matchMedia;
-  const dialog = { open: true, addEventListener() {} };
-  const nodes = new Map([
-    ["modal", dialog],
-    ["scoreboard-btn", {}],
-    ["scoreboard-back", {}],
-    ["scoreboard-again", {}],
-  ]);
-  let opens = 0,
-    html = "",
-    created = 0;
-  globalThis.document = {
-    hidden: false,
-    getElementById: (id) => nodes.get(id),
-    createElement: () => {
-      created++;
-      throw Error("Reduced motion must not create confetti");
-    },
-  };
-  globalThis.matchMedia = () => ({ matches: true });
+test("the scoreboard opens only when asked, and offers a rematch after a match", () => {
+  const previousDocument = globalThis.document;
+  const nodes = new Map(
+    ["scoreboard-btn", "scoreboard-back", "scoreboard-again"].map((id) => [
+      id,
+      {},
+    ]),
+  );
+  const shown = [];
+  globalThis.document = { getElementById: (id) => nodes.get(id) };
   try {
     const game = new Game();
-    game.practiceId = "score-test";
     game.level = 14;
     game.order = [0, 2];
     game.endRound();
+    let rematches = 0;
     const ui = createScoreboard({
       getGame: () => game,
       getRoom: () => null,
-      playerName: (p) => ["You", "River", "Jade", "Lotus"][p],
-      escape: (s) => s,
-      showModal: (title, body) => {
-        opens++;
-        html = body;
-        dialog.open = true;
-        assert.equal(title, "Final Scoreboard");
-      },
-      closeModal: () => {
-        dialog.open = false;
-      },
+      nameHTML: (p) => ["You", "River", "Jade", "Lotus"][p],
+      showModal: (title, html) => shown.push({ title, html }),
+      closeModal: () => {},
       canDeal: () => true,
-      playAgain: () => {},
+      playAgain: () => rematches++,
     });
     ui.observe();
-    await Promise.resolve();
-    assert.equal(opens, 0);
-    dialog.open = false;
-    ui.observe();
-    ui.observe();
-    await Promise.resolve();
-    assert.equal(opens, 1);
-    assert.equal(created, 0);
-    assert.match(html, /Net Points/);
-    assert.match(html, /First Finishes/);
-    assert.match(html, /Match Winners/);
-    dialog.open = false;
-    ui.observe();
-    await Promise.resolve();
-    assert.equal(opens, 1);
+    assert.equal(shown.length, 0);
     nodes.get("scoreboard-btn").onclick();
-    assert.equal(opens, 2);
+    assert.equal(shown[0].title, "Final Scoreboard");
+    for (const text of [/Net Points/, /First Finishes/, /Match Winners/])
+      assert.match(shown[0].html, text);
+    nodes.get("scoreboard-again").onclick();
+    assert.equal(rematches, 1);
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
-    if (previousMedia === undefined) delete globalThis.matchMedia;
-    else globalThis.matchMedia = previousMedia;
   }
 });
 test("online scoreboard rotates seats and carries earned points into a rematch", async () => {

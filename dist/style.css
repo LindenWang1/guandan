@@ -84,7 +84,9 @@
   --font-sans:
     "Geist", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-han: "Songti SC", "STSong", "SimSun", "Noto Serif SC", serif;
-  --text-badge: 11px;
+  --text-badge: 0.75rem;
+  --text-small: 0.8125rem;
+  --text-body: 0.875rem;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   --mood-warm: #f3cf7f;
@@ -161,7 +163,7 @@ small {
 }
 .muted {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .warning {
   color: var(--gold) !important;
@@ -182,7 +184,7 @@ select {
   border: 1px solid #f3eadb59;
   border-radius: 8px;
   padding: 10px;
-  font-size: 13px;
+  font-size: var(--text-small);
   max-width: 260px;
 }
 .startup-error {
@@ -192,7 +194,7 @@ select {
   background: #483b23;
   padding: 12px 16px;
   margin-top: 15px;
-  font-size: 13px;
+  font-size: var(--text-small);
   display: flex;
   gap: 10px;
   align-items: center;
@@ -219,7 +221,7 @@ select {
 }
 .lobby-heading p {
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.6;
 }
 .invite {
@@ -236,7 +238,7 @@ select {
   box-shadow: 0 0 0 1px var(--edge);
 }
 .invite > span {
-  font-size: 12px;
+  font-size: var(--text-badge);
   color: var(--muted);
 }
 .invite strong {
@@ -244,7 +246,7 @@ select {
   color: var(--gold);
 }
 .invite button {
-  font-size: 12px;
+  font-size: var(--text-badge);
 }
 .lobby-teams {
   display: grid;
@@ -252,7 +254,7 @@ select {
   gap: 24px;
 }
 .lobby h2 {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
 }
 .lobby h2 small {
@@ -277,7 +279,7 @@ select {
   --edge: var(--gold-50);
 }
 .lobby-seat b {
-  font-size: 14px;
+  font-size: var(--text-body);
   overflow-wrap: anywhere;
 }
 .lobby-seat small {
@@ -305,7 +307,7 @@ select {
   align-items: center;
   gap: 12px;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--muted);
 }
 .bot-level select {
@@ -323,7 +325,7 @@ select {
   border-top: 1px solid var(--line);
 }
 .lobby-bottom p {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--muted);
   line-height: 1.6;
 }
@@ -332,7 +334,7 @@ select {
 }
 .waiting-host {
   max-width: 180px;
-  font-size: 12px;
+  font-size: var(--text-badge);
   color: var(--muted);
 }
 /* Dialogs and review */
@@ -370,8 +372,12 @@ dialog::backdrop {
 }
 .modal-header h2 {
   flex: 1;
-  font: 700 28px/1.2 var(--font-display);
+  font: 700 1.75rem/1.2 var(--font-display);
   margin: 0;
+}
+/* Focus lands here when a dialog opens so it is read first; it is not a control. */
+#modal-title:focus {
+  outline: none;
 }
 .modal-header button,
 dialog button {
@@ -386,11 +392,11 @@ dialog button:hover:not(:disabled) {
   padding: 8px 10px;
 }
 #modal-body {
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.65;
 }
 #modal-body h3 {
-  font-size: 16px;
+  font-size: 1rem;
   margin-bottom: 5px;
 }
 #modal-body table {
@@ -428,7 +434,7 @@ dialog select {
   border-radius: 8px;
   background: #fffef8;
   color: #302420;
-  font-size: 16px;
+  font-size: 1rem;
 }
 #join-code {
   text-transform: uppercase;
@@ -487,11 +493,11 @@ dialog .muted {
   opacity: 0.4;
 }
 .counter-rank {
-  font-size: 12px;
+  font-size: var(--text-badge);
   color: #625954;
 }
 .counter-left {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
 }
 .counter-wilds {
@@ -503,7 +509,7 @@ dialog .muted {
   flex-wrap: wrap;
 }
 .history-filters button {
-  font-size: 12px;
+  font-size: var(--text-badge);
 }
 .history-filters [aria-pressed="true"] {
   background: #47352e;
@@ -518,7 +524,7 @@ dialog .muted {
   gap: 12px;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--text-badge);
 }
 .history-cards {
   display: flex;
@@ -553,10 +559,10 @@ dialog .muted {
     padding: 22px 14px;
   }
   .lobby h1 {
-    font-size: 30px;
+    font-size: 1.875rem;
   }
   .lobby-heading p {
-    font-size: 13px;
+    font-size: var(--text-small);
   }
   .invite {
     flex-wrap: wrap;
@@ -564,7 +570,7 @@ dialog .muted {
     padding: 15px;
   }
   .invite strong {
-    font-size: 25px;
+    font-size: 1.5625rem;
   }
   .lobby-teams {
     grid-template-columns: 1fr;
@@ -577,7 +583,7 @@ dialog .muted {
     flex-wrap: wrap;
   }
   .modal-header h2 {
-    font-size: 23px;
+    font-size: 1.4375rem;
   }
   dialog {
     padding: 18px;
@@ -587,7 +593,7 @@ dialog .muted {
     gap: 6px;
   }
   .modal-header .language-toggle {
-    font-size: 12px;
+    font-size: var(--text-badge);
   }
   .history-heading {
     font-size: var(--text-badge);
@@ -629,7 +635,7 @@ body {
   border-top-width: 3px;
   --edge: var(--line);
   --stripe: var(--team-a);
-  --tint: #9ee3ca0e;
+  --tint: color-mix(in srgb, var(--team-a) 6%, transparent);
   box-shadow: 0 0 0 1px var(--edge);
   border-radius: 14px;
   padding: 16px;
@@ -640,13 +646,13 @@ body {
 }
 .tally-team-1 {
   --stripe: var(--team-b);
-  --tint: #f0b5a20e;
+  --tint: color-mix(in srgb, var(--team-b) 6%, transparent);
 }
 .tally-winner {
-  --edge: #f1d39a60;
+  --edge: var(--gold-40);
   box-shadow:
     0 0 0 1px var(--edge),
-    0 0 24px #f1d39a10;
+    0 0 24px var(--gold-08);
 }
 .tally-heading {
   display: flex;
@@ -657,7 +663,7 @@ body {
 .tally-heading h3 {
   margin: 0;
   color: var(--team-a);
-  font-size: 16px;
+  font-size: 1rem;
 }
 .tally-team-1 h3 {
   color: var(--team-b);
@@ -680,7 +686,7 @@ body {
   gap: 7px;
 }
 .tally-points strong {
-  font: 700 44px/1.1 var(--font-display);
+  font: 700 2.75rem/1.1 var(--font-display);
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
@@ -697,7 +703,7 @@ body {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--text-badge);
 }
 .tally-team dt {
   color: var(--muted);
@@ -715,11 +721,11 @@ body {
   width: 100%;
   border-collapse: collapse;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--text-badge);
 }
 .tally-table caption {
   text-align: left;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   padding-bottom: 10px;
 }
@@ -763,28 +769,13 @@ body {
   justify-content: center;
   gap: 12px;
   padding: 10px;
-  background: #f1d39a08;
+  background: var(--gold-04);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--text-badge);
 }
 .scoring-key b {
   color: var(--gold);
   padding-left: 5px;
-}
-.victory-medallion {
-  width: 62px;
-  height: 72px;
-  margin: 0 auto 10px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, var(--gold-12), transparent 70%);
-}
-.victory-medallion svg {
-  width: 100%;
-  height: 100%;
-  fill: #f1d39a12;
-  stroke: var(--gold);
-  stroke-width: 2;
-  stroke-linejoin: round;
 }
 .confetti-layer {
   position: absolute;
@@ -840,10 +831,10 @@ body {
     gap: 8px;
   }
   .tally-points strong {
-    font-size: 34px;
+    font-size: 2.125rem;
   }
   .tally-heading h3 {
-    font-size: 14px;
+    font-size: var(--text-body);
   }
   .tally-table th,
   .tally-table td {
@@ -887,7 +878,7 @@ body[data-team-perspective="b"] {
   gap: 10px;
 }
 .timer-settings p {
-  font-size: 13px;
+  font-size: var(--text-small);
   line-height: 1.5;
   margin: 0;
 }
@@ -931,7 +922,7 @@ body {
 }
 .tutorial-table > span {
   color: #d9e4cf;
-  font-size: 12px;
+  font-size: var(--text-badge);
 }
 .tutorial-cards {
   display: flex;
@@ -958,8 +949,8 @@ body {
   --edge: var(--gold);
   box-shadow:
     0 0 0 1px var(--edge),
-    0 0 0 2px #f0d18a,
-    0 0 12px 2px #f0d18a77;
+    0 0 0 2px var(--gold),
+    0 0 12px 2px var(--gold-40);
 }
 .tutorial-card.received .card {
   outline: 2px dashed var(--gold);
@@ -1089,6 +1080,7 @@ body {
   width: 30px;
   height: 30px;
 }
+/* The bubble opens beside the nameplate, clear of the cards in the middle. */
 .emote-bubble {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -1119,9 +1111,11 @@ body {
   white-space: nowrap;
 }
 .north .emote-bubble {
-  bottom: auto;
-  top: calc(100% + 8px);
-  transform-origin: 50% 0;
+  right: calc(100% + 8px);
+  bottom: 0;
+  left: auto;
+  translate: none;
+  transform-origin: 100% 50%;
 }
 .south .emote-bubble,
 .west .emote-bubble {

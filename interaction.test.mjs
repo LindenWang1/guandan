@@ -123,7 +123,6 @@ test("volume preferences migrate old saves, reject malformed input, and bomb sou
   for (const text of [
     "Volume",
     "Test Sound",
-    "Selected · Tap to Remove",
     "Undo Selection",
     "Last Play",
     "Sound On",

@@ -311,7 +311,9 @@ export function createTutorial({
     const root = body();
     (
       (selector && root?.querySelector(selector)) ||
-      root?.querySelector('[data-tutorial="next"], [data-tutorial="finish"]')
+      root?.querySelector(
+        '[data-tutorial="next"], [data-tutorial="finish"], [data-tutorial="check"]',
+      )
     )?.focus({ preventScroll: true });
   }
   function respond(cardButton, choiceButton, action) {

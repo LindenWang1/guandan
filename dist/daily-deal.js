@@ -49,6 +49,17 @@ export function shareText(key, outcome, url) {
   return `Guandan Daily Deal ${key}: I finished ${placeName(outcome.yourPlace)}, my partner ${placeName(outcome.partnerPlace)}, ${swing} levels. Same cards for everyone: ${url}`;
 }
 
+// Days in a row, up to and including `key`, that have a finished deal.
+function streakEnding(key, finishes) {
+  const day = new Date(`${key}T12:00:00`);
+  let days = 0;
+  while (finishes[dailyKey(day)]) {
+    days++;
+    day.setDate(day.getDate() - 1);
+  }
+  return days;
+}
+
 // Only the first finish of each day counts, the way a tournament deal does.
 export function dailyRecord(storage) {
   const read = () => {
@@ -61,6 +72,7 @@ export function dailyRecord(storage) {
   };
   return {
     get: (key) => read()[key] || null,
+    streak: (key) => streakEnding(key, read()),
     record(key, outcome) {
       const all = read();
       if (all[key]) return all[key];

@@ -20,6 +20,10 @@ import { createEmotes } from "./emote-ui.js";
 import { ENDED } from "./hand-review.js";
 import { createHandReview } from "./hand-review-ui.js";
 import { playFeedback } from "./play-feedback.js";
+import { combinationsHTML, explainSelection } from "./combinations.js";
+import { confettiOver } from "./celebration.js";
+import { hintOptions } from "./hint.js";
+import { createTableNews } from "./table-news.js";
 import { showRules } from "./rules.js";
 import { practiceStats } from "./stats.js";
 import {
@@ -83,12 +87,21 @@ const loadPref = (key, fallback) => {
     } catch {}
   };
 const stats = practiceStats(browserStorage()),
-  session = practiceSession();
-const recovered = session.load();
+  session = practiceSession(),
+  // The Daily Deal keeps its own save, so a practice match waits for you.
+  dailySession = practiceSession(browserStorage(), "guandan-daily-table-v1");
+const playedDailyLast = () => loadPref("guandan-table", "practice") === "daily";
+const savedPractice = () => {
+  const saved = session.load();
+  return saved?.daily ? null : saved;
+};
+const recovered = (playedDailyLast() && dailySession.load()) || savedPractice();
+// The published demo page has no server, so it leaves out online rooms.
+const HAS_ROOMS = document.documentElement.dataset.rooms !== "off";
 const selectionHistory = new SelectionHistory();
 let visualSignature = "",
   selectionAnchor = null;
-let paused = !!recovered;
+let paused = ["playing", "tribute"].includes(recovered?.phase);
 // Take Back keeps a snapshot before each of your practice moves.
 const takeBack = createTakeBack();
 let game = recovered || new Game(),
@@ -100,6 +113,7 @@ let game = recovered || new Game(),
   stacked = loadPref("guandan-layout", "row") === "stacks",
   timer = null,
   hintIndex = 0,
+  hints = null,
   declared = "",
   speed = paceFrom(loadPref("guandan-speed", String(DEFAULT_PACE))),
   busy = false,
@@ -150,26 +164,31 @@ function showToast(message, isError) {
 }
 const toast = (message) => showToast(message, false);
 const showError = (message) => showToast(message, true);
-// A move that goes through settles whatever error was showing.
-function clearError() {
-  if ($("toast").classList.contains("is-error")) hideToast();
-}
 $("toast-close").innerHTML = closeIcon;
 $("toast-close").onclick = hideToast;
+let statusText = "";
 function status(message) {
+  statusText = message;
   if ($("status").textContent !== message) $("status").textContent = message;
 }
 let modalOpener = null;
 function modal(title, html) {
-  if (!$("modal").open) modalOpener = document.activeElement;
+  const opening = !$("modal").open;
+  if (opening) modalOpener = document.activeElement;
   clearTimeout(timer);
   $("modal-title").textContent = title;
   $("modal-body").innerHTML = html;
-  if (!$("modal").open) $("modal").showModal();
+  if (!opening) return;
+  $("modal").showModal();
+  $("modal-title").focus({ preventScroll: true });
 }
 function closeModal() {
   $("modal").close();
-  modalOpener?.focus({ preventScroll: true });
+}
+// A menu item has gone back into its closed menu, so focus goes to the menu.
+function returnFocus() {
+  const opener = modalOpener?.checkVisibility?.() ? modalOpener : $("menu-btn");
+  opener.focus({ preventScroll: true });
 }
 const cardsHTML = (c, interactive = false) =>
   cardHTML(c, {
@@ -241,6 +260,16 @@ function connection(ok, message) {
   $("connection").title = !ok && message ? message : "";
   renderActions();
 }
+// Someone can leave or take a seat mid-match; tell the rest of the table.
+function seatChange(before, after) {
+  const underWay = [before?.stage, after.stage].every((s) => s === "playing");
+  if (!underWay || before.code !== after.code) return "";
+  const seat = after.members.findIndex(
+    (m, i) => m && before.members[i] && m.name !== before.members[i].name,
+  );
+  if (seat < 0) return "";
+  return `${after.members[seat].name} takes over from ${before.members[seat].name}.`;
+}
 function setOnline(data) {
   const changed =
     !room ||
@@ -250,6 +279,8 @@ function setOnline(data) {
         m?.online !== data.room.members[i]?.online ||
         m?.bot !== data.room.members[i]?.bot,
     );
+  const newcomer = seatChange(room, data.room);
+  if (newcomer) toast(newcomer);
   room = data.room;
   room.clockReceivedAt = Date.now();
   mode = "online";
@@ -408,8 +439,14 @@ function renderBoard() {
   renderSpectatorLabels();
   playedHistory.refresh();
   renderActions();
+  recordHandEnd();
+  tableNews.observe(game, callToAct());
+  if (!room?.spectator) handReview.observe();
   animateNewPlay(latestPlay);
 }
+// What the player should do now, as spoken to screen readers.
+const callToAct = () =>
+  canPlay() || owesTribute() || ENDED.includes(game.phase) ? statusText : "";
 function renderScores() {
   $("our-level").textContent = rankName(game.levels[0]);
   $("their-level").textContent = rankName(game.levels[1]);
@@ -544,22 +581,42 @@ function centerView() {
 }
 function renderClosedRoom(center) {
   center.innerHTML =
-    '<p class="played-by">Room Closed</p><p class="table-title">A player left the table.</p><p class="table-subtitle">Create another room to play again.</p><button class="gold-btn" data-action="another-room">Find a New Table</button>';
+    '<p class="table-title">Everyone has left this table.</p><p class="table-subtitle">Create another room to play again.</p><button class="gold-btn" data-action="another-room">Find a New Table</button>';
   status("This match has ended. You can start a new room or practice.");
 }
-function recordPracticeMatch(result) {
-  if (mode !== "practice" || game.phase !== "game-over") return;
-  if (game.__statsRecorded) return;
+// Counted when the hand ends, whether or not the results are opened.
+function recordHandEnd() {
+  if (!ENDED.includes(game.phase) || countedHand === finalPlayKey()) return;
+  countedHand = finalPlayKey();
+  savePref("guandan-hands", String(handsPlayed() + 1));
+  if (mode === "practice" && !game.daily) recordPracticeMatch();
+}
+function recordPracticeMatch() {
+  if (game.phase !== "game-over" || game.__statsRecorded) return;
   game.__statsRecorded = true;
-  stats.record(result.winner === 0);
+  stats.record(game.result.winner === 0);
+  savePractice();
 }
-function winnerLine(result) {
-  if (room?.spectator)
-    return result.winner === 0 ? "Team A wins." : "Team B wins.";
-  return result.winner === 0 ? "Your team wins." : "Opponents win.";
-}
+const handsPlayed = () => Number(loadPref("guandan-hands", "0")) || 0;
+// The first few hands get fuller explanations of what can be played.
+const LEARNING_HANDS = 3;
+const isLearning = () => handsPlayed() < LEARNING_HANDS;
+const WINNER_LINES = {
+  hand: {
+    watching: ["Team A wins the hand.", "Team B wins the hand."],
+    seated: ["Your team wins the hand.", "Your opponents win the hand."],
+  },
+  match: {
+    watching: ["Team A wins the match!", "Team B wins the match!"],
+    seated: ["You won the match!", "Your opponents won the match."],
+  },
+};
+const winnerLine = ({ winner, gameWon }) =>
+  WINNER_LINES[gameWon ? "match" : "hand"][
+    room?.spectator ? "watching" : "seated"
+  ][winner];
 function resultSubtitle(result) {
-  if (result.gameWon) return "The climb to Ace is complete.";
+  if (result.gameWon) return "Winning a hand at Ace wins it all.";
   return `1st & ${FINISH_PLACES[result.partnerPlace - 1]} · Now on ${rankName(game.levels[result.winner])}`;
 }
 const reviewButtonHTML = () =>
@@ -583,6 +640,8 @@ function resultStatus(result) {
 // The play that ended the hand stays face up until the player moves on to
 // the results, so the finish is seen rather than skipped past.
 let resultsSeenFor = null;
+let countedHand = null,
+  celebratedMatch = null;
 const finalPlayKey = () => `${handContext()}:${playsMade()}`;
 const finalPlayShowing = () =>
   !!game.trick && resultsSeenFor !== finalPlayKey();
@@ -593,7 +652,7 @@ function renderFinalPlay(center) {
   const result = game.result;
   drawTrick(
     center,
-    `${trickHTML()}<p class="table-subtitle"><span>${result.gameWon ? "Match Complete" : "Hand Complete"}</span> · <span>${winnerLine(result)}</span></p><button class="gold-btn" data-action="see-results">See Results</button>`,
+    `${trickHTML()}<p class="table-subtitle">${winnerLine(result)}</p><button class="gold-btn" data-action="see-results">See Results</button>`,
   );
   $("last-action").textContent = finishingOrder(result);
   status(`${playerName(game.trick.player)} played the last cards of the hand.`);
@@ -606,10 +665,16 @@ function showResults() {
 function renderResult(center) {
   const result = game.result;
   if (game.daily) return renderDailyResult(center, result);
-  recordPracticeMatch(result);
-  center.innerHTML = `<p class="played-by">${result.gameWon ? "Match Complete" : "Hand Complete"}</p><p class="table-title">${winnerLine(result)}</p><p class="table-subtitle">${resultSubtitle(result)}</p>${levelSummary(result)}<div class="start-actions">${nextHandHTML(result)}${reviewButtonHTML()}</div>`;
+  center.innerHTML = `<p class="table-title${result.gameWon ? " match-won" : ""}">${winnerLine(result)}</p><p class="table-subtitle">${resultSubtitle(result)}</p>${levelSummary(result)}<div class="start-actions">${nextHandHTML(result)}${reviewButtonHTML()}${result.gameWon ? '<button data-action="scoreboard">Scoreboard</button>' : ""}</div>`;
+  celebrate(result);
   $("last-action").textContent = finishingOrder(result);
   status(resultStatus(result));
+}
+function celebrate(result) {
+  const yours = result.gameWon && result.winner === 0 && !room?.spectator;
+  if (!yours || celebratedMatch === finalPlayKey()) return;
+  celebratedMatch = finalPlayKey();
+  confettiOver(document.querySelector(".table"));
 }
 function renderTributeCenter(center) {
   const owes = owesTribute();
@@ -624,7 +689,7 @@ function renderTributeCenter(center) {
 // Level-rank hearts played as other cards, e.g. "2♥ → 9♠".
 const wildDeclarations = (m) =>
   m.cards.flatMap((c, i) =>
-    wild(c, game.level)
+    wild(c, game.level) && m.as[i].r !== c.r
       ? [`${rankName(c.r)}♥ → ${rankName(m.as[i].r)}${m.as[i].s}`]
       : [],
   );
@@ -638,7 +703,7 @@ function beatenPlayHTML() {
 }
 function trickHTML() {
   const { player, move } = game.trick;
-  return `<div class="trick">${beatenPlayHTML()}${playedCardsHTML(move)}</div><p class="played-by" data-team="${player % 2 ? "b" : "a"}"><b>${nameHTML(player)}</b> <span class="combo-name${move.bomb ? " bomb-label" : ""}">${label(move)}</span></p>`;
+  return `<div class="trick">${beatenPlayHTML()}${playedCardsHTML(move)}</div><p class="played-by" data-team="${player % 2 ? "b" : "a"}"><b>${nameHTML(player)}</b> <button type="button" class="combo-name${move.bomb ? " bomb-label" : ""}" data-action="combinations" data-combination="${move.type}" title="See what beats this">${label(move)}</button></p>`;
 }
 // Redrawn only when the trick changes, so a play still flying in is not cut short.
 function drawTrick(center, html) {
@@ -670,21 +735,58 @@ function renderOpenLead(center) {
 function playingStatus() {
   if (game.turn !== 0)
     return `${playerName(game.turn)} ${mode === "online" ? "is up." : "is thinking…"}`;
-  if (!game.trick) return "Your lead. Play any legal combination.";
+  if (!game.trick)
+    return isLearning()
+      ? "You have the lead. Play any combination; low cards are a good start."
+      : "Your lead. Play any legal combination.";
   if (game.trick.player === 2 && !room?.spectator)
     return "Your partner is winning this trick. Pass to let it stand, or play over it.";
-  return `Your turn. Beat the ${game.trick.move.type.toLowerCase()} or pass.`;
+  const { type, bomb } = game.trick.move;
+  if (isLearning() && !bomb)
+    return `Play a higher ${type.toLowerCase()} or a bomb, or pass.`;
+  return `Your turn. Beat the ${type.toLowerCase()} or pass.`;
+}
+// Said once, on the player's first turn ever.
+function dragTip() {
+  if (!canPlay() || loadPref("guandan-drag-tip", "")) return;
+  savePref("guandan-drag-tip", "shown");
+  toast("Tip: drag across your cards to pick several at once.");
 }
 function renderPlayingCenter(center) {
   if (game.trick) renderTrick(center);
   else renderOpenLead(center);
   status(playingStatus());
+  dragTip();
 }
 const WELCOME_HAND = [10, 11, 12, 13, 14].map((r) => ({ r, s: "♥" }));
+const isNewcomer = () =>
+  !handsPlayed() && !stats.get().matches && !loadPref("guandan-tutorial", "");
+const WELCOME_BUTTONS = {
+  learn: '<button id="tutorial-btn">Learn to Play</button>',
+  deal: '<button id="start-btn">Deal a Practice Hand</button>',
+  daily: '<button data-action="daily">Today’s Deal</button>',
+  friends: HAS_ROOMS
+    ? '<button data-action="play-online">Play with Friends</button>'
+    : "",
+};
+// Someone new is offered the lessons first; everyone else goes to the cards.
+function welcomeButtons() {
+  const order = isNewcomer()
+    ? ["learn", "deal", "daily", "friends"]
+    : ["deal", "friends", "daily", "learn"];
+  return order
+    .map((name) => WELCOME_BUTTONS[name])
+    .join("")
+    .replace("<button", '<button class="gold-btn"');
+}
 function renderWelcome(center) {
-  center.innerHTML = `<div class="welcome-hand" aria-hidden="true" translate="no">${WELCOME_HAND.map((c) => cardHTML(c)).join("")}</div><p class="table-title">A good hand. A better partnership.</p><div class="start-actions"><button class="gold-btn" id="start-btn">Deal a Practice Hand</button><button data-action="play-online">Play with Friends</button><button id="daily-btn">Today's Deal</button><button id="tutorial-btn">Learn to Play</button></div>`;
+  center.innerHTML = `<div class="welcome-hand" aria-hidden="true" translate="no">${WELCOME_HAND.map((c) => cardHTML(c)).join("")}</div><p class="table-title">A good hand. A better partnership.</p><p class="table-subtitle">Empty your hand before the other pair does, and climb from level 2 to Ace.</p><div class="start-actions">${welcomeButtons()}</div>`;
   $("last-action").textContent = "108 Cards · 4 Players · 2 Teams";
-  status("Play with an AI partner, or choose Online 2v2 to invite friends.");
+  status(
+    HAS_ROOMS
+      ? "Play with an AI partner, or invite friends to an online table."
+      : "Your partner sits across the table and is played by AI.",
+  );
 }
 
 const toolHTML = (icon, text) => `${tableIcons[icon]}<span>${text}</span>`;
@@ -704,15 +806,22 @@ function renderPracticeControls() {
     paused ? "Resume" : "Pause",
   );
   $("pause-btn").setAttribute("aria-pressed", String(paused));
+  $("daily-switch").hidden = !practice;
+  $("daily-switch").textContent = game.daily
+    ? "Back to Practice"
+    : "Today’s Deal";
   $("practice-notice").hidden = !practice || game.phase === "ready";
   $("practice-notice").textContent = paused
     ? PAUSED_NOTICE
     : "Practice saved on this device.";
   if (paused) status(PAUSED_NOTICE);
 }
+const currentSession = () => (game.daily ? dailySession : session);
 function savePractice() {
   if (mode !== "practice") return;
-  const saved = session.save(game);
+  if (game.phase !== "ready")
+    savePref("guandan-table", game.daily ? "daily" : "practice");
+  const saved = currentSession().save(game);
   if (!paused && !saved)
     $("practice-notice").textContent = "Practice · Session Only";
 }
@@ -778,12 +887,19 @@ function levelChange(t, result, demoted) {
   if (result.winner !== t) return "";
   return result.gameWon ? "Match Won" : `+${result.delta}`;
 }
+// Both levels are shown when one changed, so the climb can be seen.
+function levelStep(t, result) {
+  const now = rankName(game.levels[t]),
+    before = result.levelsBefore && rankName(result.levelsBefore[t]);
+  if (!before || before === now) return now;
+  return `<s>${before}</s><i aria-hidden="true">→</i>${now}`;
+}
 function levelSummary(result) {
   const demoted = demotedTeam(result);
   const team = (t) => {
     const won = result.winner === t,
       change = levelChange(t, result, demoted);
-    return `<div class="level-result ${won ? "won" : ""}" data-team="${t ? "b" : "a"}"><span>${teamTitle(t)}</span><strong>${rankName(game.levels[t])}</strong>${change ? `<em>${change}</em>` : ""}</div>`;
+    return `<div class="level-result ${won ? "won" : ""}" data-team="${t ? "b" : "a"}"><span>${teamTitle(t)}</span><strong translate="no">${levelStep(t, result)}</strong>${change ? `<em>${change}</em>` : ""}</div>`;
   };
   return `<div class="level-results">${team(0)}${team(1)}</div>`;
 }
@@ -964,6 +1080,7 @@ const actionFeedback = () =>
     tribute: owesTribute(),
     turn: game.turn,
     remaining: game.hands[0].length,
+    watching: !!room?.spectator,
   });
 function selectionLabel(legal, feedback) {
   if (!selected.size) return feedback.help;
@@ -973,9 +1090,7 @@ function selectionLabel(legal, feedback) {
       : "Return a card of 10 or lower.";
   if (legal.length)
     return label(legal.find((m) => m.key === declared) || legal[0]);
-  return moves(selectedCards(), game.level, null, true).length
-    ? "These cards cannot beat the table. Try Hint."
-    : "Choose a valid combination.";
+  return explainSelection(selectedCards(), game.level, game.trick?.move);
 }
 function renderActions() {
   grouping.refreshControls();
@@ -1123,6 +1238,7 @@ function clearChoice() {
   selectionHistory.clear();
   declared = "";
   hintIndex = 0;
+  hints = null;
 }
 async function act(action, payload = {}) {
   if (room?.spectator || busy) return;
@@ -1135,7 +1251,7 @@ async function act(action, payload = {}) {
     if (mode === "online") await net.action(action, payload);
     else PRACTICE_ACTIONS[action]?.(payload);
     clearChoice();
-    clearError();
+    hideToast();
   } catch (e) {
     if (snapshot) takeBack.discard();
     showError(e.message);
@@ -1180,8 +1296,8 @@ function showOnline(joinCode = "") {
     return;
   }
   modal(
-    "Bring Your Table Together",
-    `<p>Four players, two teams. Create a room or enter a friend’s code. The host can fill open seats with AI.</p><form id="online-form"><label for="player-name">Your Name</label><input id="player-name" name="playerName" autocomplete="nickname" maxlength="18" placeholder="Name at the table" required><label for="join-code">Room Code <span>(to join a friend)</span></label><input id="join-code" name="roomCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(joinCode)}" placeholder="8-character code"><p id="form-error" role="alert"></p><div class="form-actions"><button type="button" id="create-room" class="gold-btn">Create Room</button><button type="submit" id="join-room">Join Room</button></div><p class="muted">Your seat stays in this browser if you reload. A match starts when all four players are ready.</p></form>`,
+    joinCode ? "Join Your Friends’ Table" : "Bring Your Table Together",
+    `<p>${joinCode ? "Tell the table your name and take a seat." : "Four players, two teams. Create a room or enter a friend’s code. The host can fill open seats with AI."}</p><form id="online-form"><label for="player-name">Your Name</label><input id="player-name" name="playerName" autocomplete="nickname" maxlength="18" placeholder="Name at the table" required><label for="join-code">Room Code <span>(to join a friend)</span></label><input id="join-code" name="roomCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(joinCode)}" placeholder="8-character code"><p id="form-error" role="alert"></p><div class="form-actions"><button type="button" id="create-room"${joinCode ? "" : ' class="gold-btn"'}>Create Room</button><button type="submit" id="join-room"${joinCode ? ' class="gold-btn"' : ""}>Join Room</button></div><p class="muted">Your seat stays in this browser if you reload. A match starts when all four players are ready.</p></form>`,
   );
   const submit = async (join) => {
     const name = $("player-name").value.trim(),
@@ -1201,7 +1317,11 @@ function showOnline(joinCode = "") {
       join ? await n.join(code, name) : await n.create(name);
       closeModal();
       history.replaceState(null, "", `?room=${room.code}`);
-      toast("Share your room code with three friends.");
+      toast(
+        join
+          ? "You’re at the table."
+          : "Share your room code with three friends.",
+      );
     } catch (e) {
       $("form-error").textContent = e.message;
       $("create-room").disabled = $("join-room").disabled = false;
@@ -1224,7 +1344,7 @@ function showRoomDetails() {
   }
   modal(
     "Your Online Table",
-    `<p>Room <b>${room.code}</b> · You are on <b>Team ${room.seat % 2 ? "B" : "A"}</b>.</p><p>Your partner is <b${room.members[(room.seat + 2) % 4] ? ' translate="no"' : ""}>${escape(room.members[(room.seat + 2) % 4]?.name || "the open seat opposite you")}</b>. ${room.stage === "lobby" ? "Choose an open seat in the lobby to change teams." : "Seats stay fixed for this match."}</p><p>Reloading reconnects to this seat. An absent player keeps their seat and takes control again when they reconnect.</p><button class="gold-btn" data-action="copy">Copy Invite Link</button><p class="muted">The room expires after 24 hours without a game action. Explicitly leaving during a match closes it for everyone.</p>`,
+    `<p>Room <b>${room.code}</b> · You are on <b>Team ${room.seat % 2 ? "B" : "A"}</b>.</p><p>Your partner is <b${room.members[(room.seat + 2) % 4] ? ' translate="no"' : ""}>${escape(room.members[(room.seat + 2) % 4]?.name || "the open seat opposite you")}</b>. ${room.stage === "lobby" ? "Choose an open seat in the lobby to change teams." : "Seats stay fixed for this match."}</p><p>Reloading reconnects to this seat. An absent player keeps their seat and takes control again when they reconnect.</p><button class="gold-btn" data-action="copy">Copy Invite Link</button><p class="muted">The room expires after 24 hours without a game action. If you leave during a match, an AI plays on in your seat.</p>`,
   );
   const settings = document.createElement("section");
   settings.className = "room-settings";
@@ -1262,7 +1382,7 @@ function leaveConfirmation(toPractice = false) {
   }
   modal(
     "Leave this table?",
-    `<p>${room?.stage === "lobby" ? "Your seat will become available." : "Leaving ends this online match for everyone. You can close the browser instead and return to your seat later."}</p><button id="confirm-leave" class="gold-btn">${toPractice ? "Leave & Practice" : "Leave Room"}</button>`,
+    `<p>${room?.stage === "lobby" ? "Your seat will become available." : "An AI will take over your seat so the others can finish. You can sit down again later with the room code."}</p><button id="confirm-leave" class="gold-btn">${toPractice ? "Leave & Practice" : "Leave Room"}</button>`,
   );
   $("confirm-leave").onclick = async () => {
     if (busy) return;
@@ -1287,7 +1407,7 @@ function resetPractice() {
   net = null;
   room = null;
   mode = "practice";
-  game = session.load() || new Game();
+  game = savedPractice() || new Game();
   paused = game.phase === "playing";
   selected.clear();
   history.replaceState(null, "", location.pathname);
@@ -1295,21 +1415,32 @@ function resetPractice() {
   render();
   schedule();
 }
-// The Daily Deal starts from the welcome table, where no practice match is in
-// progress, and Back to Practice returns to it.
+// The Daily Deal can be opened at any time; the practice match waits, saved,
+// until you come back to it.
 const dailyResults = dailyRecord(browserStorage());
+function showGame(next) {
+  clearTimeout(timer);
+  game = next;
+  paused = false;
+  clearChoice();
+  render();
+  schedule();
+}
 function startDaily() {
-  if (mode !== "practice" || game.phase !== "ready") return;
-  const key = dailyKey();
-  game = new Game({ random: seededRandom(key) });
-  game.daily = key;
+  if (mode !== "practice" || busy) return;
+  const key = dailyKey(),
+    saved = dailySession.load();
+  if (saved?.daily === key && !ENDED.includes(saved.phase))
+    return showGame(saved);
+  const fresh = new Game({ random: seededRandom(key) });
+  fresh.daily = key;
+  showGame(fresh);
   act("start");
 }
 function leaveDaily() {
-  session.clear();
-  game = new Game();
-  clearChoice();
-  render();
+  if (ENDED.includes(game.phase)) dailySession.clear();
+  savePref("guandan-table", "practice");
+  showGame(savedPractice() || new Game());
 }
 const dailyURL = () => `${location.origin}${location.pathname}`;
 async function shareDaily() {
@@ -1335,7 +1466,8 @@ function dailyFirstTry(outcome, first) {
 function renderDailyResult(center, result) {
   const outcome = dailyOutcome(result);
   const first = dailyResults.record(game.daily, outcome);
-  center.innerHTML = `<p class="played-by"><span>Daily Deal</span> · <span translate="no">${game.daily}</span></p><p class="table-title">You finished ${placeName(outcome.yourPlace)}, your partner ${placeName(outcome.partnerPlace)}.</p><p class="table-subtitle">${levelsText(outcome.levels)}</p>${dailyFirstTry(outcome, first)}<div class="start-actions"><button id="daily-share" class="gold-btn">Copy Result</button>${reviewButtonHTML()}<button id="daily-done">Back to Practice</button></div>`;
+  const streak = dailyResults.streak(game.daily);
+  center.innerHTML = `<p class="table-title">You finished ${placeName(outcome.yourPlace)}, your partner ${placeName(outcome.partnerPlace)}.</p><p class="table-subtitle"><span>${levelsText(outcome.levels)}</span>${streak > 1 ? ` <span>That makes ${streak} days in a row.</span>` : ""}</p>${dailyFirstTry(outcome, first)}<div class="start-actions"><button id="daily-share" class="gold-btn">Copy Result</button>${reviewButtonHTML()}<button id="daily-done">Back to Practice</button></div>`;
   $("last-action").textContent = finishingOrder(result);
   status("Everyone gets these same cards today. A new deal arrives tomorrow.");
 }
@@ -1415,6 +1547,13 @@ const PAGE_ACTIONS = {
   leave: () => leaveConfirmation(),
   "see-results": showResults,
   "play-online": () => showOnline(),
+  daily: () => (game.daily ? leaveDaily() : startDaily()),
+  scoreboard: () => scoreboard.open(),
+  combinations: (el) =>
+    modal(
+      "Combinations",
+      combinationsHTML((card) => cardHTML(card), el.dataset.combination),
+    ),
   "review-hand": () => handReview.open(),
   "turn-timer": () => $("turn-clock-btn").click(),
   "another-room": () => {
@@ -1426,7 +1565,6 @@ const PAGE_ACTIONS = {
 const CLICK_TARGETS = [
   ["#start-btn", () => act("start")],
   ["#tutorial-btn", () => tutorial.open()],
-  ["#daily-btn", () => startDaily()],
   ["#daily-share", () => shareDaily()],
   ["#daily-done", () => leaveDaily()],
   ["#next-btn", () => act("next")],
@@ -1443,7 +1581,7 @@ const CLICK_TARGETS = [
     (el) => act("remove-bot", { seat: Number(el.dataset.removeBot) }),
   ],
   ["[data-seat]", (el) => act("seat", { seat: Number(el.dataset.seat) })],
-  ["[data-action]", (el) => PAGE_ACTIONS[el.dataset.action]?.()],
+  ["[data-action]", (el) => PAGE_ACTIONS[el.dataset.action]?.(el)],
 ];
 document.addEventListener("click", (e) => {
   const card = e.target.closest("[data-card]");
@@ -1506,41 +1644,20 @@ $("declaration").onchange = (e) => {
   declared = e.target.value;
   renderActions();
 };
-$("hint-btn").onclick = () => {
-  const all = moves(game.hands[0], game.level, game.trick?.move),
-    recommended = chooseAI(game, 0);
-  if (!all.length) {
-    toast("No legal response. Pass to continue.");
-    return;
-  }
-  // When the advisor would pass (usually because the partner is winning the
-  // trick), "Pass" is the first suggestion, followed by every legal play.
-  const suggestPass = !!game.trick && !recommended;
-  if (recommended)
-    all.sort((a, b) =>
-      a.key === recommended.key ? -1 : b.key === recommended.key ? 1 : 0,
-    );
-  const options = suggestPass ? [null, ...all] : all;
-  const m = options[hintIndex++ % options.length];
+function showHint({ move, reason }) {
   selectionHistory.remember(selected, declared);
-  if (!m) {
-    selected = new Set();
-    declared = "";
-    renderSelection();
-    $("pass-btn").focus({ preventScroll: true });
-    toast(
-      game.trick.player === 2
-        ? "Hint: Pass. Your partner is winning this trick."
-        : "Hint: Pass. Save your cards for a better moment.",
-    );
-    return;
-  }
-  selected = new Set(m.cards.map((c) => c.id));
-  declared = m.key;
+  selected = new Set(move?.cards.map((c) => c.id));
+  declared = move?.key || "";
   renderSelection();
+  if (!move) $("pass-btn").focus({ preventScroll: true });
   toast(
-    `Hint: ${label(m)}.${game.trick?.player === 2 ? " Your partner is ahead; consider passing." : " Tap Hint again for another option."}`,
+    `Hint: ${move ? label(move) : "Pass"}. ${reason || "Tap Hint again for another option."}`,
   );
+}
+$("hint-btn").onclick = () => {
+  hints ??= hintOptions(game);
+  if (!hints.length) toast("No legal response. Pass to continue.");
+  else showHint(hints[hintIndex++ % hints.length]);
 };
 $("rules-btn").onclick = () =>
   showRules({
@@ -1569,7 +1686,10 @@ $("practice-mode").onclick = () => {
 };
 $("room-btn").onclick = showRoomDetails;
 $("close-modal").onclick = closeModal;
-$("modal").addEventListener("close", schedule);
+$("modal").addEventListener("close", () => {
+  returnFocus();
+  schedule();
+});
 const typingIn = (el) =>
   el.isContentEditable || ["SELECT", "INPUT", "TEXTAREA"].includes(el.tagName);
 // Shortcuts stay out of the way of browser keys, dialogs and text fields.
@@ -1579,18 +1699,22 @@ const shortcutsOff = (e) =>
   e.altKey ||
   e.repeat ||
   $("modal").open ||
+  !!document.querySelector(":popover-open") ||
   typingIn(document.activeElement);
 const SHORTCUT_BUTTONS = new Map([
   ["h", "hint-btn"],
   ["p", "pass-btn"],
 ]);
+// Enter presses a focused button, except on a card that is already chosen.
+function enterPlays() {
+  const focused = document.activeElement;
+  const onButton =
+    focused.tagName === "BUTTON" && !selected.has(focused.dataset.card);
+  return !onButton && !$("play-btn").disabled;
+}
 document.addEventListener("keydown", (e) => {
   if (shortcutsOff(e)) return;
-  if (
-    e.key === "Enter" &&
-    document.activeElement.tagName !== "BUTTON" &&
-    !$("play-btn").disabled
-  ) {
+  if (e.key === "Enter" && enterPlays()) {
     e.preventDefault();
     $("play-btn").click();
   }
@@ -1678,6 +1802,11 @@ const handReview = createHandReview({
   cardHTML,
   escape,
   showModal: modal,
+});
+const tableNews = createTableNews({
+  region: $("table-news"),
+  nameOf: playerName,
+  escape,
 });
 const playedHistory = createPlayedHistory({
   getGame: () => game,
@@ -1806,13 +1935,13 @@ installLanguageToggle();
 const scoreboard = createScoreboard({
   getGame: () => game,
   getRoom: () => room,
-  playerName,
-  escape,
+  nameHTML,
   showModal: modal,
   closeModal,
   canDeal,
   playAgain: () => act("next"),
 });
+if (ENDED.includes(game.phase)) countedHand = celebratedMatch = finalPlayKey();
 render();
 const query = new URLSearchParams(location.search),
   invite = query.get("room")?.toUpperCase(),
@@ -1822,7 +1951,9 @@ const saved = new OnlineRoom(
   () => {},
   () => {},
 ).saved();
-if (watchCode) {
+if (!HAS_ROOMS) {
+  if (invite || watchCode) toast("Online tables are not available here.");
+} else if (watchCode) {
   if (/^[A-Z2-9]{8}$/.test(watchCode) && /^[a-f0-9]{64}$/.test(watchKey || ""))
     newNetwork()
       .watch(watchCode, watchKey)

@@ -113,12 +113,12 @@ export function restorePractice(raw) {
     return null;
   }
 }
-export function practiceSession(storage = browserStorage()) {
+export function practiceSession(storage = browserStorage(), key = KEY) {
   let previous = "";
   return {
     load() {
       try {
-        return restorePractice(storage?.getItem(KEY));
+        return restorePractice(storage?.getItem(key));
       } catch {
         return null;
       }
@@ -129,7 +129,7 @@ export function practiceSession(storage = browserStorage()) {
       if (raw === previous) return true;
       try {
         if (!storage) return false;
-        storage.setItem(KEY, raw);
+        storage.setItem(key, raw);
         previous = raw;
         return true;
       } catch {
@@ -139,7 +139,7 @@ export function practiceSession(storage = browserStorage()) {
     clear() {
       previous = "";
       try {
-        storage?.removeItem(KEY);
+        storage?.removeItem(key);
       } catch {}
     },
   };

@@ -1,43 +1,37 @@
 // The Hand Review dialog: a strip of your turns, and the chosen turn laid out
 // with what you played beside what Expert would have played.
 
-import { canReview, choiceLabel, reviewHand } from "./hand-review.js";
+import { MATCH_VALUE, canReview, choiceLabel } from "./hand-review.js";
+import { startReview } from "./review-runner.js";
 import { arrange } from "./hand-sort.js";
 import { verdictIcons } from "./icons.js";
 
 const VERDICTS = {
   agreed: "Same as Expert",
-  even: "About Even",
+  close: "Too Close to Call",
   better: "Better Than Expert",
   worse: "Cost You Levels",
 };
-// Long enough to get through the work, short enough to keep the page smooth.
-const SLICE_MS = 10;
-const nextTask = () => new Promise((resolve) => setTimeout(resolve));
-
-// Runs the review in short slices and stops early once it is not wanted.
-async function runInSlices(work, wanted, onProgress) {
-  let step = work.next();
-  while (!step.done) {
-    const pauseAt = performance.now() + SLICE_MS;
-    while (!step.done && performance.now() < pauseAt) step = work.next();
-    if (step.done) break;
-    onProgress(step.value);
-    await nextTask();
-    if (!wanted()) return null;
-  }
-  return step.value;
-}
+const ACE = 14;
 
 const levels = (swing) => Math.abs(swing).toFixed(1);
+const margin = ({ error }) => (2 * error).toFixed(1);
 const FINDINGS = {
   agreed: () => "You made the same choice as Expert.",
-  even: () => "These two choices come out about even.",
-  better: ({ swing }) =>
-    `Your choice was worth about ${levels(swing)} levels more than Expert’s.`,
-  worse: ({ swing }) =>
-    `Expert’s choice was worth about ${levels(swing)} levels more.`,
+  close: () => "The replays did not separate these two choices.",
+  better: (turn) =>
+    `Your choice was worth about ${levels(turn.swing)} levels more than Expert’s, give or take ${margin(turn)}.`,
+  worse: (turn) =>
+    `Expert’s choice was worth about ${levels(turn.swing)} levels more, give or take ${margin(turn)}.`,
 };
+function basisHTML({ deals, level }) {
+  if (!deals) return "";
+  const ace =
+    level === ACE
+      ? ` <span>At Ace, winning the match counts as ${MATCH_VALUE} levels and a failed attempt as none.</span>`
+      : "";
+  return `<p class="muted"><span>Averaged over ${deals} replays. Hard AI plays every seat from here, and the cards you could not place are dealt at random each time.</span>${ace}</p>`;
+}
 function summaryHTML({ turns, agreed, costliest }) {
   const verdict = costliest
     ? ""
@@ -73,19 +67,16 @@ export function createHandReview({
   escape,
   showModal,
 }) {
-  let finished = null,
+  // The latest review: { key, progress, review, stop }.
+  let latest = null,
     chosen = 0;
   const body = () => document.getElementById("hand-review");
 
-  const cardsHTML = (cards, position, lifted = new Set()) =>
-    cards
-      .map((c) =>
-        cardHTML(c, { level: position.level, raised: lifted.has(c.id) }),
-      )
-      .join("");
-  function choiceHTML(who, move, position) {
+  const cardsHTML = (cards, level, lifted = new Set()) =>
+    cards.map((c) => cardHTML(c, { level, raised: lifted.has(c.id) })).join("");
+  function choiceHTML(who, move, level) {
     const cards = move
-      ? `<div class="review-cards">${cardsHTML(move.cards, position)}</div>`
+      ? `<div class="review-cards">${cardsHTML(move.cards, level)}</div>`
       : "";
     return `<div class="review-choice"><h4>${who}</h4>${cards}<p>${choiceLabel(move)}</p></div>`;
   }
@@ -93,23 +84,19 @@ export function createHandReview({
     if (!trick) return "<p>You had the lead.</p>";
     return `<p><span>To Beat</span>: <span translate="no">${escape(playerName(trick.player))}</span> · <span>${choiceLabel(trick.move)}</span></p>`;
   }
-  function choicesHTML({ position, yours, expert, verdict }) {
+  function choicesHTML({ level, yours, expert, verdict }) {
     if (verdict === "agreed")
-      return choiceHTML("You and Expert Played", yours, position);
+      return choiceHTML("You and Expert Played", yours, level);
     return (
-      choiceHTML("You Played", yours, position) +
-      choiceHTML("Expert Would Play", expert, position)
+      choiceHTML("You Played", yours, level) +
+      choiceHTML("Expert Would Play", expert, level)
     );
   }
   function turnHTML(review) {
     const turn = review.turns[chosen];
-    const { position, yours, verdict } = turn;
+    const { hand, level, yours, verdict } = turn;
     const played = new Set(yours?.cards.map((c) => c.id));
-    const basis =
-      turn.swing === undefined
-        ? ""
-        : `<p class="muted">Averaged over ${review.deals} replays, with the cards you could not see dealt at random each time.</p>`;
-    return `<section class="review-turn" data-verdict="${verdict}"><h3>${headingOf(review, turn)}</h3><p class="review-finding">${FINDINGS[verdict](turn)}</p>${basis}<div class="review-felt">${toBeatHTML(position)}<div class="review-choices">${choicesHTML(turn)}</div></div><h4>Your Hand at That Moment</h4><div class="review-hand">${cardsHTML(arrange(position.hands[0], position.level), position, played)}</div></section>`;
+    return `<section class="review-turn" data-verdict="${verdict}"><h3>${headingOf(review, turn)}</h3><p class="review-finding">${FINDINGS[verdict](turn)}</p>${basisHTML(turn)}<div class="review-felt">${toBeatHTML(turn)}<div class="review-choices">${choicesHTML(turn)}</div></div><h4>Your Hand at That Moment</h4><div class="review-hand">${cardsHTML(arrange(hand, level), level, played)}</div></section>`;
   }
   function show(review) {
     body().innerHTML =
@@ -120,25 +107,33 @@ export function createHandReview({
   }
   function choose(index) {
     chosen = index;
-    show(finished.review);
+    show(latest.review);
     body().querySelector(`[data-review-turn="${index}"]`).focus();
   }
-  function showProgress(done) {
+  function showProgress() {
     const bar = body()?.querySelector("progress");
-    if (bar) bar.value = done;
+    if (bar) bar.value = latest.progress;
   }
-  async function start(key) {
-    const wanted = () =>
-      !!body() && document.getElementById("modal").open && getKey() === key;
-    const review = await runInSlices(
-      reviewHand(getGame()),
-      wanted,
-      showProgress,
-    );
-    if (!review || !wanted()) return;
-    finished = { key, review };
-    chosen = opensOn(review);
-    show(review);
+  // Begins as soon as a hand ends, so the review is usually ready when asked for.
+  function observe() {
+    const key = getKey();
+    if (latest?.key === key) return;
+    latest?.stop();
+    latest = null;
+    if (!canReview(getGame())) return;
+    const review = { key, progress: 0, review: null };
+    const { done, stop } = startReview(getGame(), (progress) => {
+      review.progress = progress;
+      if (latest === review) showProgress();
+    });
+    review.stop = stop;
+    latest = review;
+    done.then((result) => {
+      if (!result || latest !== review) return;
+      review.review = result;
+      chosen = opensOn(result);
+      if (body()) show(result);
+    });
   }
   function open() {
     showModal(
@@ -149,9 +144,9 @@ export function createHandReview({
       const button = event.target.closest("[data-review-turn]");
       if (button) choose(Number(button.dataset.reviewTurn));
     });
-    const key = getKey();
-    if (finished?.key === key) show(finished.review);
-    else start(key);
+    observe();
+    if (latest.review) show(latest.review);
+    else showProgress();
   }
-  return { open, available: () => canReview(getGame()) };
+  return { open, observe, available: () => canReview(getGame()) };
 }
