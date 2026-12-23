@@ -50,16 +50,19 @@ of hearts is wild. The full rules are in the game under **How to Play**.
   like, turn on Take Back to undo your last move.
 - **Daily Deal.** One hand a day dealt from the date, so everyone gets the same cards
   against three Expert players, the way duplicate deals work in tournament play. Your
-  first finish of the day counts, and Copy Result shares it.
+  first finish of the day counts, and Copy Result shares it. Your practice match waits
+  while you play it.
 - **Hand Review.** After a practice hand, see which of your turns decided it. Expert
   looks at each turn, and where it would have played something else, both choices are
-  played out many times with the cards you couldn't see dealt at random.
+  played out many times with the cards you couldn't place dealt at random. Every result
+  comes with its margin of error, and a difference too small to trust is called too close.
 - **Learn to Play.** A nine-lesson interactive tutorial with real cards: combinations,
   beating the table, runs, wild cards, bombs, tribute and levels, checked by the same
-  rules engine the game uses.
+  rules engine the game uses. At the table, tap the name of a play to see what beats it,
+  and Hint tells you why it suggests a move.
 - **Online 2v2.** Private rooms with an 8-character code or invite link. The server
   checks every move, and each player only ever receives their own hand. Reloading reconnects to
-  your seat. Spectator links, emotes, a turn timer and a running scoreboard are included.
+  your seat, and if someone leaves, an AI plays on in their place. Spectator links, emotes, a turn timer and a running scoreboard are included.
 - **AI Players in Online Rooms.** The host can put a Beginner, Medium, Hard or Expert AI
   in any open seat, so one to three people can still play a full table.
 - **Five AI Levels.** Beginner often plays a random legal move. Medium balances its
@@ -75,7 +78,7 @@ of hearts is wild. The full rules are in the game under **How to Play**.
   shortcuts, sound cues, three table themes, a dealing animation, and place medals. The table and a full hand fit on one laptop screen.
   Reduced-motion settings are respected.
 
-![Hand Review: every turn of a hand marked against Expert, with one turn laid out](docs/screenshots/v3.9-hand-review.png)
+![Hand Review: every turn of a hand marked against Expert, with one turn laid out](docs/screenshots/v3.10-hand-review.png)
 
 ![Online lobby with AI players in open seats](docs/screenshots/v3-online-lobby-ai.png)
 
@@ -94,7 +97,7 @@ of hearts is wild. The full rules are in the game under **How to Play**.
   finishing, and feeds a partner who is nearly out. Every tuning number is in
   `DEFAULT_WEIGHTS` in `dist/expert-ai.js`.
 - **No Framework, No Build Step for the Site.** Plain HTML, CSS and JavaScript modules.
-  esbuild is used only to bundle the Cloudflare Worker and the single-file demo.
+  esbuild is used only to bundle the Cloudflare Worker, the practice site and the single-file demo.
 
 ## Quick Start
 
@@ -103,9 +106,9 @@ Needs Node.js 24+ and pnpm 11.25.0 (`npm install -g pnpm@11.25.0`).
 ```bash
 pnpm install --frozen-lockfile
 pnpm start            # http://127.0.0.1:4174, with practice AND online rooms (local database)
-pnpm test             # 129 tests: rules, AI, online rooms, AI seats, translations
+pnpm test             # 164 tests: rules, AI, online rooms, AI seats, translations
 pnpm arena            # Expert vs Hard AI match; or: node ai/arena.mjs expert medium 300
-pnpm build:demo       # demo/guandan-demo.html, a single file you can open anywhere
+pnpm build:demo       # demo/site/ for GitHub Pages, and demo/guandan-demo.html, one file to open anywhere
 ```
 
 To play online with friends on other devices, deploy to Cloudflare (free tier): see
@@ -182,7 +185,7 @@ server/            online room API (rooms.js), Cloudflare Worker entry, local SQ
 ai/arena.mjs       AI vs AI matches with mirrored deals
 ai/build-network.mjs  writes dist/neural-weights.js from a trained network
 db/, drizzle/      database schema and migrations
-*.test.mjs         151 automated tests
+*.test.mjs         164 automated tests
 docs/              deployment guide, file guide, earlier changelog, review notes, screenshots
 .github/workflows/ ci.yml (tests) and pages.yml (practice site)
 ```
