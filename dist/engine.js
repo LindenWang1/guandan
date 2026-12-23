@@ -50,6 +50,14 @@ export function sorted(cards, l, suit = false) {
   );
 }
 const templateCache = new Map();
+// How many cards of each rank a template takes, kept beside the templates so
+// it never travels with a move.
+const rankNeeds = new WeakMap();
+function rankTally(ranks) {
+  const tally = new Map();
+  for (const r of ranks) tally.set(r, (tally.get(r) || 0) + 1);
+  return tally;
+}
 // Bomb tiers: 4 and 5 of a kind sit below a straight flush (6), so 6 or more
 // of a kind start one tier higher.
 const bombTier = (n) => (n < 6 ? n : n + 1);
@@ -87,8 +95,11 @@ function addRunTemplates(add, [type, length, copies]) {
 export function templates(l) {
   if (templateCache.has(l)) return templateCache.get(l);
   const t = [];
-  const add = (type, ranks, value, bomb = 0, suit = null) =>
-    t.push({ type, ranks, value, bomb, suit });
+  const add = (type, ranks, value, bomb = 0, suit = null) => {
+    const template = { type, ranks, value, bomb, suit };
+    rankNeeds.set(template, [...rankTally(ranks)]);
+    t.push(template);
+  };
   for (let r = 2; r <= 16; r++) addRankTemplates(add, r, l);
   for (const shape of RUN_SHAPES) addRunTemplates(add, shape);
   add("Four-joker bomb", [15, 15, 16, 16], 99, 12);
@@ -162,13 +173,33 @@ export function beats(a, b) {
     );
   return a.type === b.type && a.value > b.value;
 }
+// A quick count that rules out most templates before any cards are assigned:
+// wild hearts can cover missing ranks, but never jokers.
+function rankSupply(hand, l) {
+  const natural = Array(17).fill(0);
+  let wilds = 0;
+  for (const c of hand) {
+    if (wild(c, l)) wilds++;
+    else natural[c.r]++;
+  }
+  return (t) => {
+    let spare = wilds;
+    for (const [r, needed] of rankNeeds.get(t)) {
+      const missing = needed - natural[r];
+      if (missing > 0 && (r >= 15 || (spare -= missing) < 0)) return false;
+    }
+    return true;
+  };
+}
 export function moves(hand, l, previous = null, exact = false) {
+  const canSupply = rankSupply(hand, l);
   return templates(l)
     .filter(
       (t) =>
         t.ranks.length <= hand.length &&
         (!exact || t.ranks.length === hand.length) &&
-        beats(t, previous),
+        beats(t, previous) &&
+        canSupply(t),
     )
     .map((t) => fill(hand, t, l))
     .filter((m) => m && beats(m, previous));
@@ -192,11 +223,7 @@ export const partnerWinning = (g, p) =>
   !!g.trick && g.trick.player % 2 === p % 2;
 const opponentNearlyOut = (g, p) =>
   g.hands.some((h, i) => i % 2 !== p % 2 && h.length > 0 && h.length <= 5);
-function rankCounts(cards) {
-  const counts = new Map();
-  for (const c of cards) counts.set(c.r, (counts.get(c.r) || 0) + 1);
-  return counts;
-}
+const rankCounts = (cards) => rankTally(cards.map((c) => c.r));
 // Cost of what is left of one rank after a play: loose singles, broken bombs
 // and broken pairs all make the rest of the hand harder to play.
 function leftoverCost(r, count, had) {
@@ -429,9 +456,10 @@ export class Game {
   play(p, ids, key) {
     const move = this.chosenMove(p, ids, key);
     this.hands[p] = this.hands[p].filter((c) => !ids.includes(c.id));
+    const led = !this.trick;
     this.trick = { player: p, move };
     this.lastActualMove = { player: p, move };
-    this.playedCards.push({ player: p, move });
+    this.playedCards.push({ player: p, move, led });
     this.passes = 0;
     this.lastMoves[p] = label(move);
     this.log(`${this.names[p]} plays ${label(move)}.`);
