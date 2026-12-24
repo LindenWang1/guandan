@@ -725,6 +725,10 @@ const patterns = [
     /^(.+) played (.+)\.$/,
     (_, who, move) => `${nameOf(who)}出 ${combo(move)}。`,
   ],
+  [
+    /^(.+) has (\d+) cards? left\.$/,
+    (_, who, n) => `${nameOf(who)}还剩 ${n} 张牌。`,
+  ],
   [/^(.+) passed\.$/, (_, who) => `${nameOf(who)}不出。`],
   [
     /^(.+) takes over from (.+)\.$/,

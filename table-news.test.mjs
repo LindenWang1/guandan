@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTableNews } from "./dist/table-news.js";
+import { createTableNews, newsSince } from "./dist/table-news.js";
+import { lowCardStage } from "./dist/table-status.js";
 import { combinationsHTML, explainSelection } from "./dist/combinations.js";
 import { hintOptions } from "./dist/hint.js";
 import { Game, moves } from "./dist/engine.js";
@@ -38,6 +39,20 @@ test("plays and passes are told once, with a reminder on your turn", () => {
   region.innerHTML = "";
   news.observe(game, "Your turn.");
   assert.equal(text(), "", "nothing is repeated when nothing happened");
+});
+
+test("players are announced as they get down to 8 cards and then to 2", () => {
+  const withCards = (counts) => ({ round: 1, phase: "playing", counts });
+  assert.deepEqual(
+    [9, 8, 3, 2, 1, 0].map((n) => lowCardStage(withCards([n]), 0)),
+    [0, 1, 1, 2, 2, 0],
+  );
+  assert.equal(lowCardStage({ phase: "round-over", counts: [2] }, 0), 0);
+  const before = { hand: ":1", plays: 0, moves: [], low: [0, 0, 0, 1] };
+  assert.deepEqual(
+    newsSince(before, withCards([5, 8, 12, 1]), (p) => NAMES[p]),
+    ["River has 8 cards left.", "Lotus has 1 card left."],
+  );
 });
 
 test("a selection that cannot be played says what is needed", () => {
@@ -109,6 +124,8 @@ test("the new table messages are translated", () => {
   for (const text of [
     "River played Single · 9.",
     "You passed.",
+    "River has 8 cards left.",
+    "Lotus has 1 card left.",
     "Hint: Pair · 9. It empties your hand.",
     "Hint: Pass. Your partner is winning this trick.",
     "You need a higher full house or a bomb.",

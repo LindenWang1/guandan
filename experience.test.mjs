@@ -331,6 +331,15 @@ test("preferences reject invalid saved values and sound cues do not replay on po
   const lost = { ...a, plays: 1, ended: true, seated: true };
   assert.deepEqual(soundEvents(a, lost), ["card", "loss"]);
   assert.deepEqual(soundEvents(a, { ...lost, seated: false }), ["card"]);
+  const plenty = { ...a, opponents: [0, 0] };
+  const oneLow = { ...plenty, plays: 1, opponents: [1, 0] };
+  assert.deepEqual(soundEvents(plenty, oneLow), ["card", "low"]);
+  assert.deepEqual(soundEvents(oneLow, { ...oneLow, plays: 2 }), ["card"]);
+  assert.deepEqual(
+    soundEvents(oneLow, { ...oneLow, plays: 2, opponents: [2, 0] }),
+    ["card", "last"],
+  );
+  assert.deepEqual(soundEvents(oneLow, plenty), []);
   const nextHand = { ...a, context: "a:2", fresh: true };
   assert.deepEqual(soundEvents(a, nextHand), ["deal"]);
   assert.deepEqual(soundEvents(a, { ...nextHand, myTurn: true }), [

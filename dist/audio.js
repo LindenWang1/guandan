@@ -29,6 +29,7 @@ const knock = (at, level) => [
   thump(at, level, 310, 170, 0.07),
   { ...snap(at, level * 0.35, 900), length: 0.025 },
 ];
+const tock = (at, level, hz) => thump(at, level, hz, hz * 0.8, 0.06);
 const riffle = Array.from({ length: 27 }, (_, i) =>
   snap(i * 0.036, 0.24 + (i % 3) * 0.06, 2200 + ((i * 7) % 5) * 260),
 );
@@ -46,6 +47,9 @@ export const cues = Object.freeze({
     pluck(0, 0.1, 0.24),
     pluck(4, 0.16, 0.2),
   ],
+  // A wooden clapper: someone is running low, then on their last cards.
+  low: [tock(0, 0.26, 760), tock(0.14, 0.2, 760)],
+  last: [0, 0.1, 0.2].map((at) => tock(at, 0.32, 1020)),
   loss: [2, 1, 0].map((note, i) => pluck(note, i * 0.22, 0.26)),
   win: [0, 2, 3, 4, 5, 6].map((note, i) => pluck(note, i * 0.1, 0.32)),
 });

@@ -1,6 +1,7 @@
 import { browserStorage } from "./practice-session.js";
 import { playCue } from "./audio.js";
 import { soundIcons } from "./icons.js";
+import { lowCardStage } from "./table-status.js";
 
 // AI pace: milliseconds each practice AI waits before moving. Leading a new
 // trick waits a little longer, so you can see who won the last one.
@@ -86,6 +87,14 @@ function endingCue(previous, next) {
   if (!next.ended || previous.ended || !next.seated) return null;
   return next.won ? "win" : "loss";
 }
+// An opponent has just run low on cards, or come down to their last ones.
+function lowCardCue(previous, next) {
+  const stage = Math.max(
+    0,
+    ...(next.opponents ?? []).filter((s, i) => s > previous.opponents?.[i]),
+  );
+  return [null, "low", "last"][stage];
+}
 const turnArrived = (previous, next) =>
   next.myTurn && (!previous.myTurn || next.plays !== previous.plays);
 
@@ -102,6 +111,7 @@ export function soundEvents(previous, next) {
     return next.fresh ? ["deal", next.myTurn && "turn"].filter(Boolean) : [];
   return [
     actionCue(previous, next),
+    lowCardCue(previous, next),
     endingCue(previous, next),
     turnArrived(previous, next) && "turn",
   ].filter(Boolean);
@@ -112,6 +122,7 @@ const playsSoFar = (g) => {
   const plays = g.playedCards ?? [];
   return { plays: plays.length, bomb: !!plays.at(-1)?.move.bomb };
 };
+const OPPONENTS = [1, 3];
 // What the sound cues compare from one render to the next.
 function tableMoment(g, room) {
   const seated = !room?.spectator;
@@ -124,6 +135,7 @@ function tableMoment(g, room) {
     passes: g.passes || 0,
     trick: !!g.trick,
     seated,
+    opponents: OPPONENTS.map((p) => (seated ? lowCardStage(g, p) : 0)),
     ended: ["round-over", "game-over"].includes(g.phase),
     won: seated && g.result?.winner === 0,
     myTurn: seated && g.phase === "playing" && g.turn === 0,

@@ -22,6 +22,19 @@ function statusLabel({ owner, finished, passed, active }) {
   return active ? "To Play" : "";
 }
 
+export const cardsLeft = (game, player) =>
+  game.counts?.[player] ?? game.hands?.[player]?.length ?? 0;
+
+// How close a player is to going out: 1 when their cards run low, 2 when they
+// are on their last cards, otherwise 0.
+export const LOW_CARDS = 8;
+export const LAST_CARDS = 2;
+export function lowCardStage(game, player) {
+  const left = cardsLeft(game, player);
+  if (game.phase !== "playing" || !left || left > LOW_CARDS) return 0;
+  return left > LAST_CARDS ? 1 : 2;
+}
+
 export function tableStatus(game, player) {
   const playing = game.phase === "playing";
   const status = {

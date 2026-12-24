@@ -241,6 +241,23 @@ function bombRing(pile) {
   ).onfinish = () => ring.remove();
 }
 
+// A seat running low on cards glows once as its play lands.
+export function flagLowCards(nameplate) {
+  if (reducedMotion()) return;
+  const ring = document.createElement("i");
+  ring.className = "low-cards-ring";
+  ring.setAttribute("aria-hidden", "true");
+  nameplate.append(ring);
+  ring.animate(
+    [
+      { scale: 1, opacity: 0 },
+      { scale: 1, opacity: 1, offset: 0.2 },
+      { scale: "1.16 1.4", opacity: 0 },
+    ],
+    { duration: 900, delay: FLIGHT, easing: EASE_OUT, fill: "backwards" },
+  ).onfinish = () => ring.remove();
+}
+
 // The camera settles: the table glides from where it stood in one scene to
 // where it stands in the next.
 export const GLIDE = 1000;

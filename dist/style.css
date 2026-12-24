@@ -354,7 +354,8 @@ dialog {
   border-radius: 20px;
   width: min(660px, calc(100% - 24px));
   max-height: 88dvh;
-  padding: 24px;
+  --dialog-pad: 24px;
+  padding: var(--dialog-pad);
   box-shadow:
     0 0 0 1px var(--edge),
     0 30px 100px #0008;
@@ -587,7 +588,7 @@ dialog .muted {
     font-size: 1.4375rem;
   }
   dialog {
-    padding: 18px;
+    --dialog-pad: 18px;
     max-height: 90dvh;
   }
   .modal-header {
@@ -966,6 +967,7 @@ body {
   background: #f4e3b8;
 }
 .tutorial-feedback {
+  scroll-margin-bottom: 72px;
   min-height: 1.5em;
   color: #a5402b;
   font-weight: 600;
@@ -979,6 +981,20 @@ body {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 6px;
+}
+/* On a phone the way forward stays in view while a long lesson scrolls. */
+@media (max-width: 600px) {
+  .tutorial-nav {
+    position: sticky;
+    z-index: 1;
+    bottom: calc(var(--dialog-pad) * -1);
+    margin-bottom: calc(var(--dialog-pad) * -1);
+    padding-block: 10px;
+    background: #f6f4ed;
+  }
+  .tutorial-nav button {
+    padding-inline: 12px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .tutorial-card {

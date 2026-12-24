@@ -239,10 +239,14 @@ export function createTutorial({
     return '<button type="button" class="gold-btn" data-tutorial="next">Next</button>';
   }
   function navHTML(lesson) {
+    const skip =
+      index === LESSONS.length - 1
+        ? ""
+        : '<button type="button" data-tutorial="skip">Skip Tutorial</button>';
     const check = awaitingAnswer(lesson)
       ? '<button type="button" class="gold-btn" data-tutorial="check">Check</button>'
       : "";
-    return `<div class="tutorial-nav"><button type="button" data-tutorial="back" ${index ? "" : "disabled"}>Back</button><button type="button" data-tutorial="skip">Skip Tutorial</button>${check}${forwardButtonHTML(lesson)}</div>`;
+    return `<div class="tutorial-nav"><button type="button" data-tutorial="back" ${index ? "" : "disabled"}>Back</button>${skip}${check}${forwardButtonHTML(lesson)}</div>`;
   }
   function render(message = "", ok = false) {
     const lesson = LESSONS[index];
@@ -260,6 +264,7 @@ export function createTutorial({
     choice = "";
     solved = false;
     render();
+    body()?.closest("dialog")?.scrollTo(0, 0);
   }
 
   function togglePick(id) {
@@ -280,6 +285,9 @@ export function createTutorial({
     );
     solved = result.ok;
     render(result.message, result.ok);
+    body()
+      ?.querySelector(".tutorial-feedback")
+      ?.scrollIntoView?.({ block: "nearest" });
   }
   function close(action) {
     try {

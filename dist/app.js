@@ -35,7 +35,11 @@ import {
   leadDelay,
 } from "./preferences.js";
 import { SelectionHistory, selectionRange } from "./selection.js";
-import { tableStatus } from "./table-status.js";
+import {
+  cardsLeft as cardsLeftIn,
+  lowCardStage,
+  tableStatus,
+} from "./table-status.js";
 import { nextMatchScorebook } from "./scorebook.js";
 import { createScoreboard } from "./scoreboard-ui.js";
 import { timeoutMove } from "./turn-clock.js";
@@ -46,6 +50,7 @@ import {
   centreOf,
   dealDuration,
   dealToTable,
+  flagLowCards,
   flyPlayIn,
   flyTribute,
   GLIDE,
@@ -526,7 +531,7 @@ function renderScores() {
 // Each seat around the table: name, cards left, finish place, its play in
 // the current trick and any tribute marker.
 const seatMember = (p) => room?.members[(room.seat + p) % 4];
-const cardsLeft = (p) => game.counts?.[p] ?? game.hands[p].length;
+const cardsLeft = (p) => cardsLeftIn(game, p);
 const isAiSeat = (p) => (mode === "practice" ? p !== 0 : !!seatMember(p)?.bot);
 const FINISH_PLACES = ["1st", "2nd", "3rd", "4th"];
 // A seat's badge, card back, trick play and tribute chip are created on first use.
@@ -604,12 +609,18 @@ function renderTributeChip(el, p) {
   tribute.hidden = !marker;
   tribute.classList.toggle("is-none", marker.includes(">No Tribute<"));
 }
-// Few cards left: a player close to going out deserves attention.
-function renderCardWarning(el, p, place) {
-  const left = cardsLeft(p);
-  const live = game.phase === "playing" && left > 0 && place < 0;
-  el.classList.toggle("low-cards", live && left <= 6);
-  el.classList.toggle("critical-cards", live && left <= 2);
+// Few cards left: a player close to going out deserves attention. The seat
+// lights up once as they get there, and the colored count stays.
+function renderCardWarning(el, p) {
+  const stage = lowCardStage(game, p);
+  const hand = `${game.practiceId ?? room?.code}:${game.round}`;
+  const sameHand = el.dataset.warnedHand === hand;
+  if (sameHand && stage > Number(el.dataset.cardWarning))
+    flagLowCards(el.querySelector(".nameplate"));
+  el.dataset.warnedHand = hand;
+  el.dataset.cardWarning = stage;
+  el.classList.toggle("low-cards", stage > 0);
+  el.classList.toggle("critical-cards", stage > 1);
 }
 function renderSeat(p) {
   const el = $(`player-${p}`),
@@ -631,7 +642,7 @@ function renderSeat(p) {
   caption.classList.toggle("finish-place", place >= 0);
   renderSeatPlay(el, p, seatStatus.owner);
   renderTributeChip(el, p);
-  renderCardWarning(el, p, place);
+  renderCardWarning(el, p);
   caption.dataset.place = place >= 0 ? place + 1 : "";
 }
 
