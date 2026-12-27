@@ -322,7 +322,8 @@ export class Game {
     if (this.history.length >= 500) this.history.shift();
     this.history.push(`Hand ${this.round} · ${message}`);
   }
-  deal() {
+  // chooseReturn: see tribute() below.
+  deal({ chooseReturn } = {}) {
     if (!["ready", "round-over"].includes(this.phase))
       throw new RuleError("Finish this hand first.");
     this.round++;
@@ -345,11 +346,13 @@ export class Game {
     this.log(
       `Playing ${rankName(this.level)}. ${rankName(this.level)}♥ is wild.`,
     );
-    if (this.result) this.tribute();
+    if (this.result) this.tribute(chooseReturn);
     this.hands = this.hands.map((h) => sorted(h, this.level));
     return this;
   }
-  tribute() {
+  // chooseReturn(hand, receivedId, level, seat): the card an AI player hands
+  // back in practice; the lowest one unless told otherwise.
+  tribute(chooseReturn = lowestReturnable) {
     const order = this.result.order;
     let losers = this.result.partnerPlace === 2 ? order.slice(2) : [order[3]];
     let reds = losers.reduce(
@@ -393,10 +396,11 @@ export class Game {
       if (receiver === 0 || this.manualTribute)
         this.returns.push({ from: receiver, to: t.p, received: t.card.id });
       else {
-        const back = lowestReturnable(
+        const back = chooseReturn(
           this.hands[receiver],
           t.card.id,
           this.level,
+          receiver,
         );
         this.hands[receiver] = this.hands[receiver].filter(
           (c) => c.id !== back.id,

@@ -13,6 +13,7 @@ import {
   label,
   declarationLabel,
   chooseAI,
+  lowestReturnable,
   returnableCards,
 } from "./engine.js";
 import { OnlineRoom } from "./online.js";
@@ -63,7 +64,8 @@ import {
 import { installCardSwipe } from "./card-swipe.js";
 import { dealReaction, reactionTo, REACTION_DELAY } from "./table-reactions.js";
 import { closeIcon, robotIcon, tableIcons } from "./icons.js";
-import { chooseNeural, loadNeural } from "./neural-ai.js";
+import { chooseTributeReturn } from "./expert-ai.js";
+import { chooseRefined, loadRefined } from "./refined-ai.js";
 import {
   DAILY_AI_LEVEL,
   dailyKey,
@@ -342,10 +344,10 @@ const AI_LEVEL_NAMES = {
 };
 const aiLevelName = (level) => AI_LEVEL_NAMES[level] || "Medium";
 // Online AI seats run on the server, which has no Neural AI, so a practice
-// choice of Neural starts the room's picker at Hard instead.
+// choice of Neural starts the room's picker at Expert instead.
 const roomBotLevel = () =>
   botLevel ||
-  (AI_LEVEL_NAMES[preferences.difficulty] ? preferences.difficulty : "hard");
+  (AI_LEVEL_NAMES[preferences.difficulty] ? preferences.difficulty : "expert");
 const cardCount = (n) => `${n} card${n === 1 ? "" : "s"}`;
 let botLevel = null;
 function lobbySeatStatus(m, host) {
@@ -1263,9 +1265,9 @@ function renderActions() {
   bar.dataset.state = feedback.state;
   bar.dataset.choosing = String(selected.size > 0);
 }
-// The Neural AI's weights load on first use. Until they arrive no AI turn is
-// scheduled; if they cannot load, Hard plays in its place.
-let neuralNet = null,
+// The Neural AI's numbers load on first use. Until they arrive no AI turn is
+// scheduled; if they cannot load, Expert plays in its place.
+let neuralAI = null,
   neuralState = "idle";
 window.addEventListener("online", () => {
   if (neuralState === "failed") neuralState = "idle";
@@ -1274,21 +1276,23 @@ function neuralReady() {
   if (
     game.daily ||
     !preferences.usesNeural ||
-    neuralNet ||
+    neuralAI ||
     neuralState === "failed"
   )
     return true;
   if (neuralState === "idle") {
     neuralState = "loading";
-    loadNeural().then(
-      (net) => {
-        neuralNet = net;
+    loadRefined().then(
+      (ai) => {
+        neuralAI = ai;
         neuralState = "ready";
         schedule();
       },
       () => {
         neuralState = "failed";
-        toast("The Neural AI could not load, so Hard is playing instead.");
+        toast(
+          "The Neural AI could not load, so Expert is playing instead. Reload to try again.",
+        );
         schedule();
       },
     );
@@ -1298,9 +1302,17 @@ function neuralReady() {
 function practiceMove(p) {
   const level = game.daily ? DAILY_AI_LEVEL : preferences.levelFor(p);
   if (level !== "neural") return chooseAI(game, p, level);
-  return neuralNet
-    ? chooseNeural(neuralNet, game, p)
-    : chooseAI(game, p, "hard");
+  return neuralAI
+    ? chooseRefined(neuralAI, game, p)
+    : chooseAI(game, p, "expert");
+}
+// After a tribute, Neural hands back the card its plan can best spare.
+function practiceReturn(hand, received, level, seat) {
+  const choose =
+    preferences.levelFor(seat) === "neural"
+      ? chooseTributeReturn
+      : lowestReturnable;
+  return choose(hand, received, level);
 }
 // Once you are out, the others finish the hand at a brisker pace.
 const FINISHING_PACE = 650;
@@ -1387,7 +1399,7 @@ function dealPractice() {
     game.scorebook = scorebook;
   }
   game.practiceId ??= crypto.randomUUID();
-  game.deal();
+  game.deal({ chooseReturn: practiceReturn });
   queueReaction(
     dealReaction({ aiSeat: isPracticeBot }),
     dealDuration(CARDS_PER_SEAT),

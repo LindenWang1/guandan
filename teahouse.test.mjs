@@ -179,11 +179,22 @@ test("a struggling server falls back to the kept copy", async () => {
 
 test("a new build replaces the old one in the offline copy", async () => {
   const { keep, store } = offlineWorker(async () => new Response(""));
-  await keep(["./", "app-AAAAAAAA.js", "neural-CCCCCCCC.js"]);
+  await keep(["./", "app-AAAAAAAA.js", "later-CCCCCCCC.js"]);
   await keep(["./", "app-BBBBBBBB.js"]);
   assert.deepEqual([...store.keys()].sort(), [
     "https://table.test/",
     "https://table.test/app-BBBBBBBB.js",
-    "https://table.test/neural-CCCCCCCC.js",
+    "https://table.test/later-CCCCCCCC.js",
+  ]);
+});
+
+test("the first Neural AI leaves the offline copy, and the new one stays", async () => {
+  const { keep, store } = offlineWorker(async () => new Response(""));
+  await keep(["neural-weights-AAAAAAAA.js", "refined-weights-CCCCCCCC.js"]);
+  await keep(["./", "app-BBBBBBBB.js"]);
+  assert.deepEqual([...store.keys()].sort(), [
+    "https://table.test/",
+    "https://table.test/app-BBBBBBBB.js",
+    "https://table.test/refined-weights-CCCCCCCC.js",
   ]);
 });

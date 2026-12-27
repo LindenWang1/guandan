@@ -41,13 +41,16 @@ async function answer(event) {
 // Built files carry a fingerprint: app-1A2B3C4D.js. Once a newer one is kept,
 // the older one goes.
 const family = (url) => url.match(/^(.+)-[A-Z0-9]{8}\.js$/)?.[1];
+// The first Neural AI (up to version 4.2) has no newer file to replace it.
+const isRetired = (url) => /\/neural-[^/]*\.js$/.test(url);
 async function dropOutdated(store, files) {
   const current = new Set(
     files.map((file) => new URL(file, nameOf(PAGE)).href),
   );
   const renewed = new Set([...current].map(family).filter(Boolean));
   for (const { url } of await store.keys())
-    if (!current.has(url) && renewed.has(family(url))) await store.delete(url);
+    if (!current.has(url) && (isRetired(url) || renewed.has(family(url))))
+      await store.delete(url);
 }
 async function keep(files) {
   const store = await caches.open(STORE);

@@ -79,10 +79,10 @@ export const messages = {
   Hard: "困难",
   Expert: "专家",
   Neural: "神经网络",
-  "Neural is a network that taught itself by playing over a million hands against copies of itself. It beats Hard and loses to Expert.":
-    "神经网络模式是一个通过与自身副本对局一百多万手自学而成的网络，能胜过困难模式，但不敌专家模式。",
-  "The Neural AI could not load, so Hard is playing instead.":
-    "神经网络电脑未能加载，现由困难模式代替。",
+  "Neural is the strongest level: Expert’s way of playing, retuned by playing millions of hands against itself, with a small network that adjusts every choice. It may play over its own partner to take the lead.":
+    "神经网络是最强的一档：它沿用专家模式的打法，经过数百万手自我对局重新调整，再由一个小型神经网络修正每一次选择。为了拿到出牌权，它有时会压过自己的对家。",
+  "The Neural AI could not load, so Expert is playing instead. Reload to try again.":
+    "神经网络电脑未能加载，现由专家模式代替。刷新页面可重试。",
   "Beginner often plays a random legal move. Medium balances cards and teamwork. Hard also protects useful combinations. Expert plans its whole hand, tracks every card played, and saves bombs.":
     "入门模式经常随机出合法的牌；中等模式兼顾出牌和配合；困难模式还会保留有用的组合；专家模式会规划整手牌、记住所有已出的牌并保留炸弹。",
   "Sound & Appearance": "声音与外观",

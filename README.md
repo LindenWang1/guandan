@@ -2,8 +2,8 @@
 
 A complete, bilingual (English / 简体中文) version of **Guandan (掼蛋)**, the four-player
 partnership climbing game: play with friends in private online rooms, fill empty seats
-with AI players, or practice against five levels of AI in the browser, one of them a
-neural network that taught itself the game by self-play.
+with AI players, or practice against five levels of AI in the browser, the strongest of
+them trained by playing millions of hands against itself.
 
 *Linden Wang · Fall 2026*
 
@@ -15,26 +15,28 @@ neural network that taught itself the game by self-play.
 
 ## Results: The AI Ladder
 
-Every AI level beats the one below it, and the self-play network (Neural) sits between
-Hard and Expert. Win rates come from `ai/arena.mjs`: 1,000 hands
-per pairing, and every deal is replayed with the teams swapped, so neither side gets
+Every AI level beats the one below it, and Neural, trained by self-play, beats them all.
+Win rates come from `ai/arena.mjs`: 1,000 hands
+per pairing at level 2, without tribute, and every deal is replayed with the teams swapped, so neither side gets
 luckier cards.
 
 | Matchup | Higher level wins | Net levels gained per hand |
 | --- | --- | --- |
-| Expert vs Neural | **68.5%** | +0.96 |
-| Expert vs Hard | **70.9%** | +1.12 |
-| Expert vs Medium | **88.1%** | +2.19 |
-| Expert vs Beginner | **96.3%** | +2.68 |
-| Neural vs Hard | 56.9% | +0.44 |
-| Neural vs Medium | 79.3% | +1.57 |
-| Neural vs Beginner | 90.5% | +2.28 |
+| Neural vs Expert | **75.7%** | +1.50 |
+| Neural vs Hard | **85.5%** | +2.10 |
+| Neural vs Medium | **98.6%** | +2.83 |
+| Neural vs Beginner | **99.6%** | +2.94 |
+| Expert vs Hard | 70.9% | +1.12 |
+| Expert vs Medium | 88.1% | +2.19 |
+| Expert vs Beginner | 96.3% | +2.68 |
 | Hard vs Medium | 73.8% | +1.33 |
 | Hard vs Beginner | 85.2% | +2.02 |
 | Medium vs Beginner | 70.4% | +1.23 |
 
 Reproduce any row exactly: `node ai/arena.mjs expert hard 500` (level names: `easy` = Beginner,
-`normal` = Medium, `hard`, `expert`, `neural`).
+`normal` = Medium, `hard`, `expert`, `neural`). `selfplay` is the network that Neural used up
+to version 4.2: the new Neural beats it in 86.4% of hands (+2.15), and it still loses to
+Expert (31.5%, −0.96).
 
 ## The Game
 
@@ -70,8 +72,8 @@ of hearts is wild. The full rules are in the game under **How to Play**.
 - **Five AI Levels.** Beginner often plays a random legal move. Medium balances its
   cards and protects its partner's lead. Hard also avoids breaking up useful
   combinations. Expert plans its whole hand, tracks every card played, and saves bombs.
-  Neural, in AI Practice, is a neural network that learned by playing itself; it beats
-  Hard and loses to Expert.
+  Neural, in AI Practice, plays Expert's way with numbers tuned by self-play and a small
+  network that adjusts each choice; it beats Expert three hands in four.
 - **Your Hand, Your Way.** Sort by rank (either direction), suit, or bombs first; stack
   cards by rank (竖排理牌); or let Auto-Group (一键理牌) set aside bombs, straight flushes
   and runs. Find Bomb and Find Straight Flush pick them out one tap at a time.
@@ -108,7 +110,7 @@ Needs Node.js 24+ and pnpm 11.25.0 (`npm install -g pnpm@11.25.0`).
 ```bash
 pnpm install --frozen-lockfile
 pnpm start            # http://127.0.0.1:4174, with practice AND online rooms (local database)
-pnpm test             # 179 tests: rules, AI, online rooms, AI seats, translations
+pnpm test             # 190 tests: rules, AI, online rooms, AI seats, translations
 pnpm arena            # Expert vs Hard AI match; or: node ai/arena.mjs expert medium 300
 pnpm build:demo       # demo/site/ for GitHub Pages, and demo/guandan-demo.html, one file to open anywhere
 ```
@@ -116,42 +118,58 @@ pnpm build:demo       # demo/site/ for GitHub Pages, and demo/guandan-demo.html,
 To play online with friends on other devices, deploy to Cloudflare (free tier): see
 [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
-## The Neural AI: Trained by Self-Play
+## The Neural AI: Expert, Retrained by Self-Play
 
-Neural is a small network (517 → 256 → 128 → 64 → 1, about 174,000 weights) that scores
-every legal move, passing included, and plays the highest score. It was trained with
-Deep Monte Carlo, the method of DanZero (Lu et al., 2022), on about 1.2 million hands of
-self-play: roughly 8 hours on a few CPU cores, against DanZero's 30 days on 160 CPUs and
-a GPU. Training, evaluation and the full write-up are in
-[LindenWang1/guandan-model](https://github.com/LindenWang1/guandan-model) (`REPORT.md`,
-Section 6); the version here is that repository's `models/selfplay-phase6.json`.
+Neural chooses a move in two steps. First it scores every legal move the way Expert does,
+from the hand it leaves and the state of the table, but with 65 numbers set by self-play
+instead of by hand. Then a small network (86 numbers about the table and 36 about each
+move → 64 → 16 → 1, 8,929 weights) adjusts those scores, and the best total is played.
+The network learned from millions of choices in self-play hands, each option played out to
+the end of the hand.
 
-- **It runs in the browser.** `dist/neural-ai.js` scores moves in plain JavaScript; the
-  weights load the first time Neural is chosen, so other levels never download them.
-  If they cannot load, Hard plays instead.
-- **It sees what a person sees.** Its inputs are its own hand, the card counts, the
-  cards already played, the level and the trick, the same information as every
-  other level.
-- **It follows the table's partner rule.** Like the other levels, it always lets a
-  winning partner keep the trick, the rule it was trained with, and always plays a
-  move that empties its hand. Earlier versions of the network bombed far more often
-  than Expert, so expect a bomb-happy style.
-- **It matches the trained network.** A test checks its scores against the training
-  code's on a fixed position, and the move choices were also cross-checked on 3,560
-  decisions in 40 full hands.
+It was made in [LindenWang1/guandan-model](https://github.com/LindenWang1/guandan-model),
+where it is the "refined Expert" (`ml/DEEP.md`). There it won 842 of 1,000 matches against
+DanZero, a published Guandan AI, under a plan fixed before the first match. The version
+was chosen on practice hands against DanZero, though, and it has not been measured
+against people.
 
-To swap in another network trained in that repository:
-`node ai/build-network.mjs ../guandan-model/models/<file>.json`.
+- **It is the same player.** The original runs as compiled code; `dist/refined-ai.js`,
+  `refined-plan.js` and `refined-view.js` are that code in plain JavaScript. In 1.9
+  million decisions over 24,000 hands the two chose the same cards every time
+  (checked with `ai/check-refined.mjs` and longer runs of the same comparison), and a test replays 37 of its hands.
+- **It is quick and light.** A move takes about half a millisecond on one processor core.
+  Its numbers are a 50 KB file, loaded the first time Neural is chosen; the
+  earlier network was 927 KB. If they cannot load, Expert plays instead.
+- **It sees what a person sees.** Its own hand, the card counts and the cards already
+  played, the same as every other level.
+- **It may play over its partner.** The other levels always let a winning partner keep the
+  trick. Neural sometimes takes it, about once a hand among the four players when all of
+  them are Neural.
+- **It plans its tribute returns.** After a tribute it hands back the card its plan can
+  best spare, as AI players do in online rooms. The other practice levels return their
+  lowest card.
+
+To bring in newer numbers from that repository: `node ai/build-refined.mjs ../guandan-model`.
+
+### The First Neural AI
+
+Versions 3.6 to 4.2 used a network that learned from the rules alone (517 → 256 → 128 →
+64 → 1, about 174,000 weights), trained with Deep Monte Carlo, the method of DanZero (Lu
+et al., 2022), on about 1.2 million hands of self-play. It beats Hard and loses to Expert.
+The game no longer loads it, but it stays in `dist/neural-ai.js` with its features and
+weights for the arena (`selfplay`) and the game's website, which shows how it works. The
+full write-up is in the research repository's `REPORT.md`, Section 6.
 
 ## Next: A Stronger AI
 
 The arena is set up so any AI can be compared directly with the others: `playHand` and
 `match` accept any function `(game, seat) => move`.
 
-1. **Tune Expert's weights with self-play.** Search over `DEFAULT_WEIGHTS` (random
-   search or CMA-ES) to maximize win rate against the current Expert.
-2. **Train Neural longer, or against Expert.** It still loses to Expert by about one
-   level per hand.
+1. **Think ahead.** In the research repository, search on top of this player beats DanZero
+   in 95% of matches. It needs far more computing per move, so in a browser it would have
+   to run in the background.
+2. **Play people.** Every result so far is against other programs.
+3. **Offer Neural in online rooms.** AI seats there run on the server and stop at Expert.
 
 ## Status
 
@@ -168,8 +186,8 @@ The arena is set up so any AI can be compared directly with the others: `playHan
 | Sort menu, Stack by Rank, Auto-Group, bomb finders | Done; tested |
 | Take Back (optional, off by default) and AI pace in AI Practice | Done; tested |
 | Interactive tutorial (English and Chinese) | Done; tested |
-| Neural AI (self-play network) in AI Practice | Done; tested |
-| Self-play weight tuning | Next |
+| Self-play weight tuning, and the Neural AI built on it, in AI Practice | Done; tested |
+| Neural AI that thinks ahead | Next |
 
 ## Layout
 
@@ -177,17 +195,20 @@ The arena is set up so any AI can be compared directly with the others: `playHan
 dist/              the website (edited directly, not generated, apart from dist/server/)
   engine.js          rules, legal moves, Beginner/Medium/Hard AI, game state
   expert-ai.js       Expert AI: hand planning, card tracking, DEFAULT_WEIGHTS
-  neural-ai.js       Neural AI: runs the self-play network (features in neural-features.js)
-  neural-weights.js  the network's weights, generated by ai/build-network.mjs
+  refined-ai.js      Neural AI: scores and network (with refined-plan.js, refined-view.js)
+  refined-weights.js the Neural AI's numbers, generated by ai/build-refined.mjs
+  neural-*.js        the first Neural AI, kept for the arena and the website
   app.js             table interface (practice and online)
   online.js          room connection, saved seat, retries
   i18n.js, rules.js  English/Chinese text and the How to Play guide
   ...                hand grouping, scoreboard, timer, emotes, sound, preferences
 server/            online room API (rooms.js), Cloudflare Worker entry, local SQLite adapter
 ai/arena.mjs       AI vs AI matches with mirrored deals
-ai/build-network.mjs  writes dist/neural-weights.js from a trained network
+ai/build-refined.mjs  writes dist/refined-weights.js from the research repository
+ai/check-refined.mjs  compares the Neural AI with the original, move for move
+ai/build-network.mjs  writes dist/neural-weights.js, for the first Neural AI
 db/, drizzle/      database schema and migrations
-*.test.mjs         179 automated tests
+*.test.mjs         190 automated tests
 docs/              deployment guide, file guide, earlier changelog, review notes, screenshots
 .github/workflows/ ci.yml (tests) and pages.yml (practice site)
 ```

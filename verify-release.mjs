@@ -54,7 +54,7 @@ for (const html of [demo, site])
 for (const name of ["boot.js", "review-worker.js", "style.css", "table.css"])
   assert(existsSync("demo/site/" + name), "site is missing " + name);
 assert(
-  readdirSync("demo/site").some((name) => /^neural-weights-/.test(name)),
+  readdirSync("demo/site").some((name) => /^refined-weights-/.test(name)),
   "the site loads the Neural AI up front",
 );
 console.log(
