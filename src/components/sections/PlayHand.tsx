@@ -85,11 +85,11 @@ function HandTable({ felt, view, selectedIds, onToggle }: HandTableProps) {
   );
 }
 
-function NetworkOpinion({ view }: { view: TableView }) {
-  const { hand, neural } = useCopy();
-  if (view.networkFailed) return neural.failed;
+function NeuralOpinion({ view }: { view: TableView }) {
+  const { hand } = useCopy();
+  if (view.expertStandsIn) return hand.expertStandsIn;
   if (!view.opinion) return null;
-  return view.opinion.agreed ? hand.networkAgrees : hand.networkDiffers(view.opinion.favorite);
+  return view.opinion.agreed ? hand.neuralAgrees : hand.neuralDiffers(view.opinion.favorite);
 }
 
 function HandResult({ view, onNext }: { view: TableView; onNext: () => void }) {
@@ -152,7 +152,7 @@ function useChosenCards(session: TableSession, view: TableView) {
   const choose = (next: string[], passes = false) => {
     setIds(next);
     setExpertPasses(passes);
-    void session.loadNetwork();
+    void session.loadNeural();
   };
   const toggle = (id: string) => choose(held.includes(id) ? held.filter((value) => value !== id) : [...held, id]);
   const hint = () => {
@@ -201,7 +201,7 @@ export function PlayHand() {
                     {message}
                   </p>
                   <p aria-live="polite" className="text-small text-text-faint">
-                    <NetworkOpinion view={view} />
+                    <NeuralOpinion view={view} />
                   </p>
                 </div>
                 <HandControls

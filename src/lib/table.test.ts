@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { chooseAI, moves } from "@/engine/engine.js";
 import { chooseNeural, loadNeural, type Network } from "@/engine/neural-ai.js";
+import { chooseRefined, loadRefined } from "@/engine/refined-ai.js";
 import { classify } from "./combos";
 import { toCard, toCombo } from "./engineCards";
 import { AI_LEVELS } from "./ladder";
@@ -44,7 +45,7 @@ describe("combination names", () => {
   });
 });
 
-describe("the network", () => {
+describe("the first network", () => {
   it("ranks first the move it actually plays", () => {
     for (const index of EVERY_OPENING) {
       const game = sitDownAt(index);
@@ -79,7 +80,7 @@ describe("a hand at the table", () => {
   it.each(AI_LEVELS)("plays to a result against %s", async (level) => {
     vi.useFakeTimers();
     const session = new TableSession(1);
-    await session.loadNetwork();
+    await session.loadNeural();
     session.sitWith(level);
     await playOut(session);
     const view = session.getView();
@@ -87,6 +88,16 @@ describe("a hand at the table", () => {
     expect(new Set(view.finished).size).toBe(4);
     expect(view.agreements.asked).toBeGreaterThan(0);
     vi.useRealTimers();
+  });
+
+  it("compares your move with the one the game's Neural would make", async () => {
+    const session = new TableSession();
+    await session.loadNeural();
+    const favorite = chooseRefined(await loadRefined(), sitDownAt(0), 0);
+    if (favorite) session.play(favorite.cards.map((card) => card.id));
+    else session.pass();
+    expect(session.getView().opinion).toEqual({ agreed: true, favorite: favorite && toCombo(favorite) });
+    session.stop();
   });
 
   it("refuses cards that aren't a legal play and leaves the hand alone", () => {

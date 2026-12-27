@@ -310,7 +310,7 @@ export const en = {
   hand: {
     title: "Now play a real hand",
     intro:
-      "Four Expert players dealt these cards and played the opening. You step into the front seat with about ten cards left, and the game’s own AI plays your partner and both opponents at the level you pick.",
+      "Four Expert AIs played the opening of this hand. You step into the front seat with about ten cards left, and the game’s own AI plays your partner and both opponents at the level you pick.",
     levelLabel: "AI level",
     feltLabel: "Table color",
     felts: { jade: "Jade", midnight: "Midnight", plum: "Plum" },
@@ -334,11 +334,12 @@ export const en = {
       combo ? `${PLAYER_NAMES[seat]} played ${comboPhrase(combo)}.` : `${PLAYER_NAMES[seat]} passed.`,
     thinking: (seat: SeatId) => `${PLAYER_NAMES[seat]} is choosing.`,
     youAreOut: "You’re out of cards. Jade plays on for the team.",
-    networkAgrees: "The neural network would have made the same move.",
-    networkDiffers: (favorite: Combo | null) =>
-      favorite ? `The neural network would have played ${comboPhrase(favorite)}.` : "The neural network would have passed.",
+    neuralAgrees: "Neural would have made the same move.",
+    neuralDiffers: (favorite: Combo | null) =>
+      favorite ? `Neural would have played ${comboPhrase(favorite)}.` : "Neural would have passed.",
     agreement: (matched: number, asked: number) =>
-      `You and the neural network chose the same move ${matched} out of ${asked} ${asked === 1 ? "time" : "times"}.`,
+      `You and Neural chose the same move ${matched} out of ${asked} ${asked === 1 ? "time" : "times"}.`,
+    expertStandsIn: "Neural didn’t load, so Expert is playing instead. Pick Neural again, or reload the page, to try once more.",
     next: "Deal another hand",
     fullGame: "Play the full game",
   },

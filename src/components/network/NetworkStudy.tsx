@@ -158,7 +158,7 @@ function Verdict({ chosen }: { chosen: ScoredMove }) {
   );
 }
 
-/** The trained network reading your latest turn at the table: its score for every move, and how it got there. */
+/** The first network reading your latest turn at the table: its score for every move, and how it got there. */
 export function NetworkStudy() {
   const copy = useCopy();
   const { neural } = copy;

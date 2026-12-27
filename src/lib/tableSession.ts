@@ -1,11 +1,11 @@
 import { chooseAI, type Difficulty, type EngineCard, type Game, type Move, moves, type Position, sorted } from "@/engine/engine.js";
-import { chooseNeural, loadNeural, type Network } from "@/engine/neural-ai.js";
+import { loadNeural as loadFirstNetwork, type Network } from "@/engine/neural-ai.js";
+import { chooseRefined, loadRefined, type Refined } from "@/engine/refined-ai.js";
 import type { Card } from "./cards";
 import type { Combo } from "./combos";
 import { toCard, toCombo } from "./engineCards";
 import { SEATS, type SeatId } from "./finish";
 import type { AiLevel } from "./ladder";
-import { scoreMoves } from "./networkTrace";
 import { OPENINGS, sitDownAt } from "./openings";
 
 const YOU = 0;
@@ -13,7 +13,7 @@ const DEFAULT_LEVEL: AiLevel = "medium";
 
 /** What a seat last did in the current trick. */
 export type SeatAction = { id: string; cards: Card[]; combo: Combo } | "pass" | null;
-/** How your last move compared with the network's favorite; a null combo means it would have passed. */
+/** How your last move compared with what Neural would have played; a null combo means it would have passed. */
 export type SecondOpinion = { agreed: boolean; favorite: Combo | null };
 
 /** The latest thing anyone did, for announcing it; a null combo is a pass. */
@@ -38,7 +38,9 @@ export type TableView = {
   lastMove: LastMove | null;
   opinion: SecondOpinion | null;
   agreements: { matched: number; asked: number };
-  /** The table as it stood at your latest turn, for the network to study. */
+  /** You picked Neural, it couldn't load, and Expert took its seats. */
+  expertStandsIn: boolean;
+  /** The table as it stood at your latest turn, for the first network to study. */
   position: Position;
   network: Network | null;
   networkFailed: boolean;
@@ -71,10 +73,13 @@ export class TableSession {
   private opponent = DEFAULT_LEVEL;
   private moves: RecordedMove[] = [];
   private lastMove: LastMove | null = null;
+  private neuralRequest: Promise<void> | null = null;
   private networkRequest: Promise<void> | null = null;
   private actions = clearTable();
   private opinion: SecondOpinion | null = null;
   private agreements = { matched: 0, asked: 0 };
+  private neural: Refined | null = null;
+  private expertStandsIn = false;
   private network: Network | null = null;
   private networkFailed = false;
   private position: Position;
@@ -103,22 +108,40 @@ export class TableSession {
   /** The view the server rendered, which the page has to match before a saved hand can take over. */
   getFirstView = () => this.firstView;
 
-  /** Fetches the network once. If it can't load, its seats go to Hard so the hand can carry on. */
+  /** Fetches Neural once. If it can't load, its seats go to Expert, as in the game, until a later call succeeds. */
+  loadNeural = () => (this.neuralRequest ??= this.fetchNeural());
+
+  private fetchNeural = async () => {
+    try {
+      this.neural = await loadRefined();
+      if (this.expertStandsIn) this.opponent = "neural";
+      this.expertStandsIn = false;
+    } catch {
+      this.neuralRequest = null;
+      if (this.opponent === "neural") {
+        this.opponent = "expert";
+        this.expertStandsIn = true;
+      }
+    }
+    this.publish();
+  };
+
+  /** Fetches the first network once, for the study further down the page. */
   loadNetwork = () => (this.networkRequest ??= this.fetchNetwork());
 
   private fetchNetwork = async () => {
     try {
-      this.network = await loadNeural();
+      this.network = await loadFirstNetwork();
     } catch {
       this.networkFailed = true;
-      if (this.opponent === "neural") this.opponent = "hard";
     }
     this.publish();
   };
 
   sitWith = (opponent: AiLevel) => {
     this.opponent = opponent;
-    if (opponent === "neural") void this.loadNetwork();
+    this.expertStandsIn = false;
+    if (opponent === "neural") void this.loadNeural();
     this.publish();
   };
 
@@ -135,13 +158,13 @@ export class TableSession {
   play = (cardIds: string[]) => {
     const move = this.findMove(cardIds);
     if (!move || !this.isYourTurn()) return;
-    this.askNetwork(move);
+    this.askNeural(move);
     this.act(move);
   };
 
   pass = () => {
     if (!this.isYourTurn() || !this.game.trick) return;
-    this.askNetwork(null);
+    this.askNeural(null);
     this.act(null);
   };
 
@@ -153,7 +176,8 @@ export class TableSession {
 
   stop = () => clearTimeout(this.timer);
 
-  save = (): SavedHand => ({ deal: this.deal, opponent: this.opponent, moves: this.moves, agreements: this.agreements });
+  /** Keeps Neural as your pick while Expert stands in, so a reload asks for it again. */
+  save = (): SavedHand => ({ deal: this.deal, opponent: this.expertStandsIn ? "neural" : this.opponent, moves: this.moves, agreements: this.agreements });
 
   /** Picks a saved hand back up where it was left, with the AI still to move if it was their turn. */
   resume = (saved: SavedHand) => {
@@ -199,11 +223,11 @@ export class TableSession {
     this.actions[SEATS[seat]] = { id: `${this.deal}-${cards[0].id}`, cards, combo: toCombo(move) };
   }
 
-  private askNetwork(yours: Move | null) {
-    if (!this.network) return;
-    const [favorite] = scoreMoves(this.network, this.game, YOU);
-    const agreed = favorite.move?.key === yours?.key;
-    this.opinion = { agreed, favorite: favorite.move && toCombo(favorite.move) };
+  private askNeural(yours: Move | null) {
+    if (!this.neural) return;
+    const favorite = chooseRefined(this.neural, this.game, YOU);
+    const agreed = favorite?.key === yours?.key;
+    this.opinion = { agreed, favorite: favorite && toCombo(favorite) };
     this.agreements = { matched: this.agreements.matched + Number(agreed), asked: this.agreements.asked + 1 };
   }
 
@@ -237,14 +261,14 @@ export class TableSession {
 
   private takeAiTurn = async () => {
     const { game } = this;
-    if (this.opponent === "neural") await this.loadNetwork();
+    if (this.opponent === "neural") await this.loadNeural();
     if (game !== this.game || game.phase !== "playing" || game.turn === YOU) return;
     this.act(this.chooseFor(game.turn));
   };
 
   private chooseFor(seat: number) {
-    if (this.opponent === "neural") return this.network && chooseNeural(this.network, this.game, seat);
-    return chooseAI(this.game, seat, DIFFICULTIES[this.opponent]);
+    if (this.opponent !== "neural") return chooseAI(this.game, seat, DIFFICULTIES[this.opponent]);
+    return this.neural ? chooseRefined(this.neural, this.game, seat) : chooseAI(this.game, seat, "expert");
   }
 
   private publish() {
@@ -272,6 +296,7 @@ export class TableSession {
       lastMove: this.lastMove,
       opinion: this.opinion,
       agreements: this.agreements,
+      expertStandsIn: this.expertStandsIn,
       position: this.position,
       network: this.network,
       networkFailed: this.networkFailed,

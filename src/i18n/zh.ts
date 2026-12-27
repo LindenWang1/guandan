@@ -257,7 +257,7 @@ export const zh: Copy = {
   },
   hand: {
     title: "上桌打一局真牌",
-    intro: "这副牌由四个专家级 AI 发牌并打完开局。你从中途坐下，手里大约还剩十张牌。搭档和两个对手都由游戏里的 AI 来打，难度由你选。",
+    intro: "这副牌的开局由四个专家级 AI 打完。你从中途坐下，手里大约还剩十张牌。搭档和两个对手都由游戏里的 AI 来打，难度由你选。",
     levelLabel: "AI 难度",
     feltLabel: "桌布颜色",
     felts: { jade: "翡翠绿", midnight: "午夜蓝", plum: "梅子紫" },
@@ -281,10 +281,11 @@ export const zh: Copy = {
       combo ? `${PLAYER_NAMES[seat]} 出了“${COMBO_NAMES[combo.kind](combo)}”。` : `${PLAYER_NAMES[seat]} 不出。`,
     thinking: (seat: SeatId) => `${PLAYER_NAMES[seat]} 正在考虑。`,
     youAreOut: "你的牌出完了，接下来看搭档 Jade 的。",
-    networkAgrees: "神经网络也会这样打。",
-    networkDiffers: (favorite: Combo | null) =>
+    neuralAgrees: "神经网络也会这样打。",
+    neuralDiffers: (favorite: Combo | null) =>
       favorite ? `换作神经网络，会出“${COMBO_NAMES[favorite.kind](favorite)}”。` : "换作神经网络，会选择不出。",
     agreement: (matched: number, asked: number) => `${asked} 次出牌里，你和神经网络有 ${matched} 次想到了一起。`,
+    expertStandsIn: "神经网络没有加载成功，现在由专家级代打。重新选它或刷新页面，可以再试一次。",
     next: "再来一局",
     fullGame: "去打完整的牌局",
   },
