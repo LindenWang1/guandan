@@ -52,7 +52,7 @@ export const en = {
   meta: {
     title: "Guandan: the partnership card game, free in your browser",
     description:
-      "Play Guandan (掼蛋) in your browser against five levels of AI, including a neural network that taught itself the game, or host private rooms for your friends.",
+      "Play Guandan (掼蛋) in your browser against five levels of AI, the strongest of them tuned by playing against itself, or host private rooms for your friends.",
   },
   switchLanguage: { label: "中文", lang: "zh-Hans", locale: "zh" },
   playUrl: PLAY_URL,
@@ -82,7 +82,7 @@ export const en = {
   playMenu: {
     trigger: "Play now",
     label: "More ways to play",
-    practice: { label: "Practice against the AI", detail: "Five levels, from Beginner to Expert" },
+    practice: { label: "Practice against the AI", detail: "Five levels, from Beginner to Neural" },
     room: { label: "Host private rooms", detail: "Run your own free server, then share a code" },
     source: { label: "Read the source", detail: "Rules, AI and server on GitHub" },
   },
@@ -104,11 +104,11 @@ export const en = {
       },
       {
         title: "Levels and wild cards",
-        body: "Each team climbs from 2 to Ace. The current level’s rank sits above the Ace, and both of its hearts are wild: they can stand in for any card except a joker.",
+        body: "Each team climbs from 2 to Ace, and a hand is played at the level of the team that won the last one. That level’s rank sits above the Ace, and both of its hearts are wild: they can stand in for any card except a joker.",
       },
       {
         title: "Climbing",
-        body: "When a hand ends, the winning team moves up: three levels if partners finish first and second, two for first and third, one for first and fourth. To take the match you have to win at Ace with your partner finishing second or third, and a team that misses three times goes back to 2.",
+        body: "A hand ends once both players on one team are out of cards. The team of the player who went out first moves up: three levels if partners finish first and second, two for first and third, one for first and fourth. To take the match you have to win a hand at your own Ace with your partner finishing second or third, and a team that misses three times goes back to 2.",
       },
       {
         title: "Tribute",
@@ -193,7 +193,7 @@ export const en = {
           "The two of hearts is wild at level 2, so it stood in for the missing 8. Wild cards can be anything except a joker.",
       },
       {
-        prompt: "A full house of queens. You can’t build a bigger one, so look for something stronger.",
+        prompt: "River played a full house of queens. You can’t build a bigger one, so look for something stronger.",
         lesson:
           "Four of a kind is a bomb, and a bomb beats any ordinary combination. Bombs are precious, so most players hold them until the hand turns.",
       },
@@ -254,7 +254,7 @@ export const en = {
   climb: {
     title: "Go out first, and bring your partner with you",
     intro:
-      "A hand ends once both players on one team are out of cards. The team that went out first climbs, and how far depends on where the partner finishes. Tap the players in the order they go out.",
+      "A hand ends once both players on one team are out of cards. The team of the player who went out first climbs, and how far depends on where the partner finishes. Tap the players in the order they go out.",
     seatName: (seat: SeatId) => SEAT_NAMES[seat],
     places: ["1st", "2nd", "3rd", "4th"],
     seatLabel: (seat: SeatId, team: string, place: string | null) => `${SEAT_NAMES[seat]}, ${team}, ${place ?? "still holding cards"}`,
@@ -287,12 +287,12 @@ export const en = {
   ai: {
     title: "Five AI levels, each stronger than the last",
     intro:
-      "We put each level against every other for 1,000 hands, replaying every deal with the teams swapped so nobody gets luckier cards. Hover or tap a square to see a matchup.",
+      "We put each level against every other for 1,000 hands at level 2, without tribute, and replayed every deal with the teams swapped so nobody gets luckier cards. Hover or tap a square to see a matchup.",
     levels: {
       expert: { name: "Expert", summary: "Plans its whole hand, tracks every card played and saves bombs for the moment that counts." },
       neural: {
         name: "Neural",
-        summary: "A neural network that learned by playing itself about 1.2 million hands. Expect a bomb-happy style.",
+        summary: "Expert, retuned by self-play, with a small neural network adjusting its choices. It may play over its partner.",
       },
       hard: { name: "Hard", summary: "Balances its cards, protects its partner’s lead and avoids breaking up useful combinations." },
       medium: { name: "Medium", summary: "Balances its cards and protects its partner’s lead." },
@@ -301,8 +301,8 @@ export const en = {
     versus: (name: string) => `vs ${name}`,
     cellLabel: (row: string, column: string, winRate: number) => `${row} against ${column}: wins ${winRate}% of hands`,
     legend: "Share of hands the row wins against the column",
-    dotsLabel: (wins: number) => `${wins} of 100 dots filled, each dot is 10 hands`,
-    dotsNote: "Each dot is 10 hands. Filled dots are hands the stronger side won.",
+    dotsLabel: (wins: number) => `${wins} of 1,000 hands won, drawn as 100 dots of 10 hands`,
+    dotsNote: "Each dot is 10 hands. The filled part is what the stronger side won.",
     against: (row: string, column: string) => `${row} against ${column}`,
     detailBefore: (name: string) => `of 1,000 hands won by ${name}, climbing `,
     detailAfter: " more levels per hand on average.",
@@ -344,9 +344,9 @@ export const en = {
     fullGame: "Play the full game",
   },
   neural: {
-    title: "A network that taught itself Guandan",
+    title: "Inside a network that taught itself Guandan",
     intro:
-      "Neural started out knowing only the rules. It scores every legal move, passing included, and learned which scores to trust by playing itself over and over. It’s running on this page right now, reading your turn at the table above.",
+      "This is the game’s first Neural AI, the one that played up to version 4.2. It started out knowing only the rules. It scores every legal move, passing included, and learned which scores to trust by playing itself over and over. It’s running on this page right now, reading your turn at the table above.",
     diagramLabel: (move: string, levels: number) =>
       `The network’s 966 units lighting up as it scores ${move}, ending at ${signedLevels(levels)} levels`,
     movesTitle: "What it makes of your cards",
@@ -373,8 +373,11 @@ export const en = {
       { value: "56.9%", label: "of hands won against Hard" },
       { value: "3,560", label: "decisions cross-checked against the training code" },
     ],
-    body: "It uses Deep Monte Carlo, the same method as the DanZero research project. DanZero trained for 30 days on 160 CPUs and a GPU, while this network took about 8 hours on a few CPU cores. It still loses to Expert by about a level per hand, and the next step is training it longer.",
-    link: "Read the training write-up on GitHub",
+    body: "It uses Deep Monte Carlo, the same method as the DanZero research project. DanZero trained for 30 days on 160 CPUs and a GPU, while this network took about 8 hours on a few CPU cores. It beats Hard but loses to Expert by about a level per hand.",
+    successorTitle: "What plays as Neural now",
+    successor:
+      "Since version 4.3, Neural starts from Expert’s way of scoring a move instead. Games against Expert and its own earlier versions set the 65 numbers in that score, and a small network of 8,929 weights, trained by self-play, adjusts it. It wins 86.4% of hands against the network above. In our research it also won 842 of 1,000 full matches against DanZero. We did choose the version on practice hands against DanZero, and it hasn’t been measured against people.",
+    link: "Read the research on GitHub",
   },
   together: {
     title: "Get your regular table back together",
@@ -411,11 +414,11 @@ export const en = {
     phoneAlt: "The same hand on a phone, with the cards in two rows below a tall table",
     reviewTitle: "See which turns decided a hand",
     review:
-      "Hand Review goes back over a finished hand and compares each of your turns with what Expert would have done. Where you differed, it plays both choices out many times and tells you which one was worth more.",
+      "Hand Review goes back over a finished hand and compares each of your turns with what Expert would have done. Where you differed, it plays both choices out many times and tells you which one was worth more, or that it’s too close to call.",
     reviewAlt: "Hand Review: every turn of a finished hand marked against Expert, with one turn laid out card by card",
     dailyTitle: "One deal a day, the same for everyone",
     daily:
-      "Today’s Deal gives every player the same cards against three Expert AIs. Your first finish of the day is the one that counts, and you can copy the result to compare with a friend.",
+      "Today’s Deal gives every player the same cards, with Expert AIs in the other three seats. Your first finish of the day is the one that counts, and you can copy the result to compare with a friend.",
     detailsTitle: "Help when you want it",
     details:
       "Hints explain why a move is a good idea, and a card counter shows which ranks are still out. In practice you can slow the AI down, pick a stronger partner or take back your last move.",
@@ -498,7 +501,7 @@ export const en = {
       tricky: { name: "Tricky", note: "At least one of Medium, Hard and Expert leads the wrong cards." },
       stumpsExpert: {
         name: "Harder than Expert",
-        note: "Medium, Hard and Expert all lead the wrong cards. They only see their own hand, though, and you can see everyone’s.",
+        note: "Medium, Hard, Expert and even Neural all lead the wrong cards. They only see their own hand, though, and you can see everyone’s.",
       },
     },
     teaserTitle: "Think you can read the table better than Expert?",
@@ -520,12 +523,27 @@ export const en = {
     shapes: "What you can play",
     shapesIntro: "Whoever leads picks the shape. Everyone after plays the same shape, only higher, or a bomb. These examples are at level 2.",
     bombs: "Which bomb wins",
-    bombsIntro: "The list runs from weakest to strongest. Between two bombs of the same size, the higher rank wins.",
+    bombsIntro: "The list runs from weakest to strongest. Between two bombs of the same kind, the higher rank wins.",
     ranks: "Card order",
     ranksBody: (level: string) =>
       `From low to high: 2 3 4 5 6 7 8 9 10 J Q K A, then the current level’s rank, then the Small Joker and the Big Joker. At level ${level}, that puts the ${level}s above the Aces. In straights, tubes and plates every card goes back to its usual place.`,
     scoring: "How far you climb",
     scoringColumns: { result: "Where the winner’s partner finishes", levels: "Levels gained" },
+    details: "The finer points",
+    detailItems: [
+      {
+        title: "Who leads",
+        body: "A random player leads the first hand. After that, whoever paid tribute leads. If two players paid, it’s the one who gave the higher card, and if the cards tie, the first of them counterclockwise from the winner. When tribute is skipped, the winner of the last hand leads.",
+      },
+      {
+        title: "Paying and returning",
+        body: "When both losers pay, first place takes the higher card and second place takes the other. Whoever receives a tribute gives back a card of 10 or lower, or any other card if they hold nothing that low.",
+      },
+      {
+        title: "Winning at Ace",
+        body: "Climbing stops at Ace, and only a hand played at your own Ace can win you the match. If the other team won the last hand, you’re playing at their level, so you have to win one back first. A miss is losing at your own Ace, or winning with your partner last. Misses add up, even across separate visits to Ace, and the third sends you back to 2. You also go straight back to 2 if you lose at your own Ace and the first player out finished on a play made only of aces.",
+      },
+    ],
     practice: "Practice what you’ve read",
   },
   final: {

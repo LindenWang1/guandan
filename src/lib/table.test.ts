@@ -4,7 +4,7 @@ import { chooseNeural, loadNeural, type Network } from "@/engine/neural-ai.js";
 import { chooseRefined, loadRefined } from "@/engine/refined-ai.js";
 import { classify } from "./combos";
 import { toCard, toCombo } from "./engineCards";
-import { AI_LEVELS } from "./ladder";
+import { AI_LEVELS, MATCHUPS } from "./ladder";
 import { scoreMoves, traceMove } from "./networkTrace";
 import { OPENINGS, sitDownAt } from "./openings";
 import { TableSession } from "./tableSession";
@@ -42,6 +42,14 @@ describe("combination names", () => {
         else expect(page?.rank).toBe(engine.kind === "jokerBomb" ? undefined : engine.rank);
       }
     }
+  });
+});
+
+describe("the AI ladder", () => {
+  it("has every pairing once, won by the level listed first", () => {
+    const pairs = AI_LEVELS.flatMap((stronger, index) => AI_LEVELS.slice(index + 1).map((weaker) => `${stronger} ${weaker}`));
+    expect(MATCHUPS.map(({ stronger, weaker }) => `${stronger} ${weaker}`)).toEqual(pairs);
+    expect(MATCHUPS.every(({ winRate, levelsPerHand }) => winRate > 50 && levelsPerHand > 0)).toBe(true);
   });
 });
 

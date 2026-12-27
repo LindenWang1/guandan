@@ -22,7 +22,7 @@ export function RollingNumber({ value, decimals = 1, suffix = "" }: { value: num
 
   return (
     <>
-      <span className="sr-only">{`${value}${suffix}`}</span>
+      <span className="sr-only">{`${value.toFixed(decimals)}${suffix}`}</span>
       <motion.span aria-hidden="true" className="tabular-nums">
         {text}
       </motion.span>

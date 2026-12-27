@@ -87,19 +87,23 @@ function Heatmap({ selected, onSelect }: { selected: Matchup; onSelect: (matchup
   );
 }
 
+/** How much of one dot is won, from 0 to 1, so 99.6% never looks like every hand. */
+const shareOfDot = (winRate: number, index: number) => Math.min(1, Math.max(0, winRate - index));
+
 function HandDots({ winRate }: { winRate: number }) {
   const { ai } = useCopy();
-  const wins = Math.round(winRate);
   return (
     <div>
-      <div className="grid grid-cols-20 gap-1" role="img" aria-label={ai.dotsLabel(wins)}>
+      <div className="grid grid-cols-20 gap-1" role="img" aria-label={ai.dotsLabel(Math.round(winRate * 10))}>
         {Array.from({ length: 100 }, (_, index) => (
-          <motion.span
-            key={index}
-            className="aspect-square rounded-full"
-            animate={{ backgroundColor: index < wins ? "var(--color-heat-5)" : "var(--color-line)" }}
-            transition={{ duration: 0.2, ease: "easeOut", delay: index * 0.004 }}
-          />
+          <span key={index} className="aspect-square overflow-hidden rounded-full bg-line">
+            <motion.span
+              className="block size-full origin-left bg-heat-5"
+              initial={false}
+              animate={{ scaleX: shareOfDot(winRate, index) }}
+              transition={{ duration: 0.2, ease: "easeOut", delay: index * 0.004 }}
+            />
+          </span>
         ))}
       </div>
       <p className="mt-3 text-caption text-text-faint">{ai.dotsNote}</p>

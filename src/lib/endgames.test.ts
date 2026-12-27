@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseAI, type Difficulty } from "@/engine/engine.js";
+import { chooseRefined, loadRefined } from "@/engine/refined-ai.js";
 import { type Endgame, ENDGAMES, endgameOfTheDay, openingState, type EndgameTier } from "./endgames";
 import { EndgameSession } from "./endgameSession";
 import { createSolver, ENDGAME_LEVEL } from "./endgameSolver";
@@ -19,6 +20,16 @@ describe("every endgame", () => {
     const winning = createSolver().winningChoices(openingState(endgame));
     expect(winning).toHaveLength(1);
     expect(tierByAi(endgame, faces(winning[0]?.cards ?? []))).toBe(endgame.tier);
+  });
+
+  it("that stumps Expert stumps Neural too, as the page says", async () => {
+    const neural = await loadRefined();
+    for (const endgame of ENDGAMES.filter(({ tier }) => tier === "stumpsExpert")) {
+      const state = openingState(endgame);
+      const [winning] = createSolver().winningChoices(state);
+      const lead = chooseRefined(neural, { ...state, level: ENDGAME_LEVEL, passes: 0, playedCards: [], order: [] }, 0);
+      expect(faces(lead?.cards ?? [])).not.toBe(faces(winning?.cards ?? []));
+    }
   });
 
   it("comes round once before any repeats", () => {

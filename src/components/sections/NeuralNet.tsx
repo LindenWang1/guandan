@@ -23,6 +23,8 @@ export function NeuralNet() {
         <div>
           <h3 className="text-heading font-semibold">{neural.trainingTitle}</h3>
           <p className="mt-3 text-body text-text-muted">{neural.body}</p>
+          <h3 className="mt-8 text-heading font-semibold">{neural.successorTitle}</h3>
+          <p className="mt-3 text-body text-text-muted">{neural.successor}</p>
           <TextLink href={MODEL_REPO_URL} className="mt-6 inline-block py-1">
             {neural.link}
           </TextLink>

@@ -27,11 +27,10 @@ function Chapter({ id, title, intro, children }: { id: string; title: string; in
   );
 }
 
-function Basics() {
-  const { rules } = useCopy();
+function RuleList({ rules }: { rules: { title: string; body: string }[] }) {
   return (
     <ol className="flex flex-col gap-6">
-      {rules.items.map((rule) => (
+      {rules.map((rule) => (
         <li key={rule.title} className="break-inside-avoid">
           <h3 className="text-lead font-semibold">{rule.title}</h3>
           <p className="prose-measure mt-1 text-body text-text-muted">{rule.body}</p>
@@ -105,13 +104,14 @@ function Scoring() {
 }
 
 function Rules() {
-  const { rulesPage: text, endgames, header } = useCopy();
+  const { rules, rulesPage: text, endgames, header } = useCopy();
   const chapters = [
-    { id: "basics", title: text.basics, body: <Basics /> },
+    { id: "basics", title: text.basics, body: <RuleList rules={rules.items} /> },
     { id: "ranks", title: text.ranks, intro: text.ranksBody(String(LEVEL)) },
     { id: "shapes", title: text.shapes, intro: text.shapesIntro, body: <Shapes /> },
     { id: "bombs", title: text.bombs, intro: text.bombsIntro, body: <Bombs /> },
     { id: "scoring", title: text.scoring, body: <Scoring /> },
+    { id: "details", title: text.details, body: <RuleList rules={text.detailItems} /> },
   ];
   return (
     <div className="theme-paper px-5 pt-32 pb-24 sm:px-8 md:pt-40 print:p-0">
