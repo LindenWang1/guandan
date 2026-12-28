@@ -12,4 +12,7 @@ export const EMOTES = Object.freeze({
 });
 export const EMOTE_DURATION = 5000;
 export const EMOTE_COOLDOWN = 3000;
+// How long the server passes on an emote or a gesture. It outlasts a slow
+// connection's next look at the table, so nobody misses one.
+export const TABLE_TALK_WINDOW = 9000;
 export const validEmote = (id) => Object.hasOwn(EMOTES, id);

@@ -92,7 +92,7 @@ test("emotes are authenticated, preset-only, rate-limited, public and expire wit
   const other = (await call(1)).data;
   assert.equal(other.room.members[0].emote.id, "happy");
   assert.equal(other.room.members[0].emote.eventId, requestId);
-  assert.ok(other.room.members[0].emote.remainingMs > 0);
+  assert.equal(other.room.members[0].emote.at, undefined);
   assert.equal(
     (await call(0, { action: "emote", emote: "happy", version, requestId }))
       .status,
@@ -113,9 +113,49 @@ test("emotes are authenticated, preset-only, rate-limited, public and expire wit
     .bind("ABCDEFGH")
     .first();
   assert.equal(
-    publicView(row, 1, Date.now() + 6000).room.members[0].emote,
+    publicView(row, 1, Date.now() + 10000).room.members[0].emote,
     null,
   );
+});
+test("a gesture reaches every seat and spectators, names its target, and leaves the game alone", async () => {
+  const { db, call } = await lobby();
+  const early = (await call(0)).data.room.version;
+  const egg = { action: "gesture", gesture: "egg", to: 2 };
+  assert.equal((await call(0, { ...egg, version: early })).status, 400);
+  const initial = await start(call);
+  const version = initial.room.version;
+  for (const wrong of [
+    { gesture: "anvil" },
+    { gesture: "constructor" },
+    { gesture: ["egg"] },
+    { to: 0 },
+    { to: 4 },
+    { to: "2" },
+    { to: undefined },
+  ])
+    assert.equal((await call(0, { ...egg, ...wrong, version })).status, 400);
+  assert.equal((await call(4, { ...egg, version })).status, 401);
+
+  const requestId = crypto.randomUUID();
+  const sent = await call(0, { ...egg, version, requestId });
+  assert.equal(sent.status, 200);
+  assert.deepEqual(sent.data.game, initial.game);
+  const expected = { id: "egg", to: 2, eventId: requestId };
+  for (const seat of [0, 1, 2, 3])
+    assert.deepEqual((await call(seat)).data.room.members[0].gesture, expected);
+  const row = await db
+    .prepare("SELECT * FROM rooms WHERE code = ?")
+    .bind("ABCDEFGH")
+    .first();
+  const later = (ms, seat = 1) =>
+    publicView(row, seat, Date.now() + ms).room.members[0].gesture;
+  assert.deepEqual(later(0, null), expected);
+  assert.deepEqual(later(6000), expected);
+  assert.equal(later(10000), null);
+
+  const again = sent.data.room.version;
+  assert.equal((await call(0, { ...egg, version: again })).status, 429);
+  assert.equal((await call(1, { ...egg, version: again })).status, 200);
 });
 test("four seats, unique room codes, readiness, host-only start, private hands, reconnect", async () => {
   const { db, call } = await lobby();

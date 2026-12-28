@@ -51,6 +51,34 @@ export const cues = Object.freeze({
   low: [tock(0, 0.26, 760), tock(0.14, 0.2, 760)],
   last: [0, 0.1, 0.2].map((at) => tock(at, 0.32, 1020)),
   loss: [2, 1, 0].map((note, i) => pluck(note, i * 0.22, 0.26)),
+  // Things sent across the table: the throw, then how each one lands.
+  throw: [
+    { voice: "noise", hz: 700, at: 0, level: 0.12, length: 0.16 },
+    { voice: "noise", hz: 1500, at: 0.1, level: 0.14, length: 0.22 },
+  ],
+  splat: [
+    snap(0, 0.5, 1900),
+    thump(0, 0.55, 240, 60, 0.14),
+    { voice: "noise", hz: 480, at: 0.015, level: 0.5, length: 0.2 },
+    { voice: "noise", hz: 900, at: 0.09, level: 0.16, length: 0.14 },
+  ],
+  splash: [
+    { voice: "noise", hz: 1100, at: 0, level: 0.55, length: 0.42 },
+    { voice: "noise", hz: 3200, at: 0.05, level: 0.3, length: 0.6 },
+    ...[0.42, 0.58, 0.71, 0.9].map((at, i) =>
+      thump(at, 0.13, 620 + i * 130, 1050 + i * 160, 0.05),
+    ),
+  ],
+  gift: [2, 4, 6].map((note, i) => pluck(note, i * 0.08, 0.26)),
+  pour: Array.from({ length: 15 }, (_, i) =>
+    thump(
+      i * 0.068,
+      0.1,
+      380 + i * 26,
+      560 + ((i * 5) % 4) * 60 + i * 26,
+      0.06,
+    ),
+  ),
   win: [0, 2, 3, 4, 5, 6].map((note, i) => pluck(note, i * 0.1, 0.32)),
 });
 

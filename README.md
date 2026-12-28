@@ -67,7 +67,7 @@ of hearts is wild. The full rules are in the game under **How to Play**.
   and Hint tells you why it suggests a move.
 - **Online 2v2.** Private rooms with an 8-character code or invite link. The server
   checks every move, and each player only ever receives their own hand. Reloading reconnects to
-  your seat, and if someone leaves, an AI plays on in their place. Spectator links, emotes, a turn timer and a running scoreboard are included.
+  your seat, and if someone leaves, an AI plays on in their place. Spectator links, emotes, flowers and eggs to throw, a turn timer and a running scoreboard are included.
 - **AI Players in Online Rooms.** The host can put a Beginner, Medium, Hard or Expert AI
   in any open seat, so one to three people can still play a full table.
 - **Five AI Levels.** Beginner often plays a random legal move. Medium balances its
@@ -111,7 +111,7 @@ Needs Node.js 24+ and pnpm 11.25.0 (`npm install -g pnpm@11.25.0`).
 ```bash
 pnpm install --frozen-lockfile
 pnpm start            # http://127.0.0.1:4174, with practice AND online rooms (local database)
-pnpm test             # 202 tests: rules, AI, online rooms, AI seats, translations
+pnpm test             # 212 tests: rules, AI, online rooms, AI seats, translations
 pnpm arena            # Expert vs Hard AI match; or: node ai/arena.mjs expert medium 300
 pnpm build:demo       # demo/site/ for GitHub Pages, and demo/guandan-demo.html, one file to open anywhere
 ```
@@ -202,14 +202,14 @@ dist/              the website (edited directly, not generated, apart from dist/
   app.js             table interface (practice and online)
   online.js          room connection, saved seat, retries
   i18n.js, rules.js  English/Chinese text and the How to Play guide
-  ...                hand grouping, scoreboard, timer, emotes, sound, preferences
+  ...                hand grouping, scoreboard, timer, emotes, gestures, sound, preferences
 server/            online room API (rooms.js), Cloudflare Worker entry, local SQLite adapter
 ai/arena.mjs       AI vs AI matches with mirrored deals
 ai/build-refined.mjs  writes dist/refined-weights.js from the research repository
 ai/check-refined.mjs  compares the Neural AI with the original, move for move
 ai/build-network.mjs  writes dist/neural-weights.js, for the first Neural AI
 db/, drizzle/      database schema and migrations
-*.test.mjs         202 automated tests
+*.test.mjs         212 automated tests
 docs/              deployment guide, file guide, earlier changelog, review notes, screenshots
 site/              the website (Next.js), with a tested copy of the engine
 .github/workflows/ ci.yml (game tests), pages.yml (practice site) and site.yml (website)

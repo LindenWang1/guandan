@@ -174,6 +174,21 @@ export const messages = {
   Confused: "疑惑",
   "Choose an available emote.": "请选择可用的表情。",
   "Wait a moment before sending another emote.": "请稍等片刻再发送表情。",
+  "Send Flowers": "送花",
+  "Thumbs Up": "点赞",
+  "Pour Tea": "倒茶",
+  "Throw Egg": "扔鸡蛋",
+  "Throw Tomato": "扔番茄",
+  "Splash Water": "泼水",
+  "Give it a second before sending more.": "稍等一下再送。",
+  "Choose something from the menu.": "请从菜单中选择。",
+  "Choose another player at the table.": "请选择同桌的其他玩家。",
+  "Other Players": "其他玩家",
+  "Flowers, Eggs and Splashes": "送花、扔蛋和泼水",
+  "Choose another player at the table to send them something. Turn this off to keep your table clear. Emotes still show.":
+    "点选同桌玩家，就能送点东西过去。关闭后牌桌更清爽，表情仍会显示。",
+  "Tip: choose another player to send flowers or throw an egg.":
+    "提示：点选其他玩家，可以送花或扔鸡蛋。",
   "Played Cards": "已出的牌",
   "Filter played cards": "筛选出牌记录",
   Everyone: "全部玩家",
@@ -749,7 +764,30 @@ const nameOf = (who) => (who === "You" ? "你" : who);
 // A chosen team name can match a word the game uses, so only its own are read.
 const usualTeam = (name) =>
   /^(Your Team|Opponents|Team [AB])$/.test(name) ? messages[name] : name;
+const whom = (who) => (who === "you" ? "你" : who);
 const patterns = [
+  [/^Interact with (.+)$/, (_, who) => `与${who}互动`],
+  [
+    /^(.+) sent flowers to (.+)\.$/,
+    (_, from, to) => `${nameOf(from)}送花给${whom(to)}。`,
+  ],
+  [
+    /^(.+) gave (.+) a thumbs up\.$/,
+    (_, from, to) => `${nameOf(from)}给${whom(to)}点赞。`,
+  ],
+  [
+    /^(.+) poured tea for (.+)\.$/,
+    (_, from, to) => `${nameOf(from)}给${whom(to)}倒茶。`,
+  ],
+  [
+    /^(.+) threw (an egg|a tomato) at (.+)\.$/,
+    (_, from, thing, to) =>
+      `${nameOf(from)}向${whom(to)}扔了${thing === "an egg" ? "鸡蛋" : "番茄"}。`,
+  ],
+  [
+    /^(.+) splashed water on (.+)\.$/,
+    (_, from, to) => `${nameOf(from)}向${whom(to)}泼水。`,
+  ],
   [
     /^You have won (\d+) of (\d+) practice matches\.$/,
     (_, won, played) => `你已赢下 ${played} 场练习赛中的 ${won} 场。`,

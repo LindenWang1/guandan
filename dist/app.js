@@ -20,6 +20,7 @@ import {
 } from "./engine.js";
 import { OnlineRoom } from "./online.js";
 import { createEmotes } from "./emote-ui.js";
+import { createGestures } from "./gesture-ui.js";
 import { ENDED } from "./hand-review.js";
 import { createHandReview } from "./hand-review-ui.js";
 import { playFeedback } from "./play-feedback.js";
@@ -451,6 +452,10 @@ function render() {
   preferences.observe();
   document.body.classList.toggle("spectating", !!room?.spectator);
   emotes.sync(room, game.practiceId);
+  gestures.sync(room, {
+    practiceId: game.practiceId,
+    seated: !room?.spectator && game.phase !== "ready",
+  });
   teamEditor.refresh();
   renderModeChrome();
   const lobby = mode === "online" && room?.stage === "lobby";
@@ -896,11 +901,26 @@ function dragTip() {
   savePref("guandan-drag-tip", "shown");
   toast("Tip: drag across your cards to pick several at once.");
 }
+// Said once, a little into a hand, while someone else is thinking.
+const PLAYS_BEFORE_SEAT_TIP = 6;
+function seatTip() {
+  if (
+    canPlay() ||
+    room?.spectator ||
+    !preferences.gestures ||
+    playsMade() < PLAYS_BEFORE_SEAT_TIP ||
+    loadPref("guandan-seat-tip", "")
+  )
+    return;
+  savePref("guandan-seat-tip", "shown");
+  toast("Tip: choose another player to send flowers or throw an egg.");
+}
 function renderPlayingCenter(center) {
   if (game.trick) renderTrick(center);
   else renderOpenLead(center);
   status(playingStatus());
   dragTip();
+  seatTip();
 }
 const WELCOME_HAND = [10, 11, 12, 13, 14].map((r) => ({ r, s: "♥" }));
 const isNewcomer = () =>
@@ -2069,17 +2089,41 @@ if (context?.registerTool) {
       Promise.resolve(context.registerTool(tool)).catch(() => {});
     } catch {}
 }
+// Emotes and gestures: practice shows them here, a room passes them on.
+async function sendTableTalk(action, payload) {
+  if (mode !== "online") return;
+  if (!connected) throw Error("Reconnect before playing.");
+  await net.action(action, payload);
+}
 const emotes = createEmotes({
-  send: async (id) => {
-    if (room?.spectator) throw Error("Spectators can only watch.");
-    if (mode !== "online") return true;
-    if (busy || net?.pending)
-      throw Error("Your previous action is still being confirmed.");
-    if (!connected) throw Error("Reconnect before playing.");
-    await net.action("emote", { emote: id });
-    return false;
-  },
+  send: (emote, requestId) => sendTableTalk("emote", { emote, requestId }),
   onError: showError,
+});
+// What is sent lands on the player's token, or at the top of your hand where
+// your own seat is left out.
+const ABOVE_HAND = 38;
+function gesturePoint(p) {
+  const seat = $(`player-${p}`),
+    token = seat.querySelector(".seat-token");
+  if (token.offsetWidth) return centreOf(token);
+  if (seat.offsetWidth) return centreOf(seat);
+  const hand = $("hand").getBoundingClientRect();
+  return { x: hand.left + hand.width / 2, y: hand.top - ABOVE_HAND };
+}
+const gestures = createGestures({
+  send: (gesture, to, requestId) =>
+    sendTableTalk("gesture", {
+      gesture,
+      to: room && (room.seat + to) % 4,
+      requestId,
+    }),
+  onError: showError,
+  nameOf: playerName,
+  isAiSeat,
+  pointOf: gesturePoint,
+  isOn: () => preferences.gestures,
+  cue: (kind, delay) => preferences.cue(kind, delay),
+  react: (seat, emote) => emotes.react(seat, emote),
 });
 const handReview = createHandReview({
   getGame: () => game,

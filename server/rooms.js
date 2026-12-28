@@ -13,7 +13,12 @@ import {
   plainName,
   TEAM_NAME_LENGTH,
 } from "../dist/table-identity.js";
-import { validEmote, EMOTE_DURATION, EMOTE_COOLDOWN } from "../dist/emotes.js";
+import {
+  validEmote,
+  EMOTE_COOLDOWN,
+  TABLE_TALK_WINDOW,
+} from "../dist/emotes.js";
+import { validGesture, GESTURE_COOLDOWN } from "../dist/gestures.js";
 const TTL = 24 * 60 * 60 * 1000;
 export const BOT_LEVELS = ["easy", "normal", "hard", "expert"];
 const REPLACEMENT_LEVEL = "hard"; // plays on for someone who left
@@ -103,13 +108,11 @@ const awayTooLong = (room, lastSeen, now) =>
 
 // ---------- what each seat may see ----------
 
-function emoteView(emote, now) {
-  if (!emote || now - emote.at >= EMOTE_DURATION) return null;
-  return {
-    id: emote.id,
-    eventId: emote.eventId,
-    remainingMs: EMOTE_DURATION - (now - emote.at),
-  };
+// An emote or a gesture, for as long as others may still need to see it.
+function recentTalk(event, now) {
+  if (!event || now - event.at >= TABLE_TALK_WINDOW) return null;
+  const { at: _at, ...seen } = event;
+  return seen;
 }
 function memberView(m, lastSeen, room, now) {
   if (!m) return null;
@@ -122,7 +125,8 @@ function memberView(m, lastSeen, room, now) {
     token: m.token,
     level: ai ? m.level : undefined,
     bot: ai || awayTooLong(room, lastSeen, now),
-    emote: emoteView(m.emote, now),
+    emote: recentTalk(m.emote, now),
+    gesture: recentTalk(m.gesture, now),
   };
 }
 function lobbyView(row, room, seat, spectator, now) {
@@ -474,6 +478,8 @@ const requireLobby = (ctx) =>
   );
 const requirePlaying = (ctx) =>
   requireThat(ctx.room.stage === "playing", "Start the match first.");
+const requireRested = (last, rest, message) =>
+  requireThat(!last || Date.now() - last.at >= rest, message, 429);
 const requireOpenSeat = (ctx) =>
   requireThat(
     isSeatIndex(ctx.input.seat) && !ctx.room.members[ctx.input.seat],
@@ -589,22 +595,35 @@ const ACTIONS = {
   },
   emote(ctx) {
     requirePlaying(ctx);
-    const { input } = ctx,
+    const { emote, requestId } = ctx.input,
       member = ctx.room.members[ctx.seat];
     requireThat(
-      typeof input.emote === "string" && validEmote(input.emote),
+      typeof emote === "string" && validEmote(emote),
       "Choose an available emote.",
     );
-    requireThat(
-      !member.emote || Date.now() - member.emote.at >= EMOTE_COOLDOWN,
+    requireRested(
+      member.emote,
+      EMOTE_COOLDOWN,
       "Wait a moment before sending another emote.",
-      429,
     );
-    member.emote = {
-      id: input.emote,
-      eventId: input.requestId,
-      at: Date.now(),
-    };
+    member.emote = { id: emote, eventId: requestId, at: Date.now() };
+  },
+  // Flowers, an egg and so on, from one seat to another.
+  gesture(ctx) {
+    requirePlaying(ctx);
+    const { gesture, to, requestId } = ctx.input,
+      member = ctx.room.members[ctx.seat];
+    requireThat(validGesture(gesture), "Choose something from the menu.");
+    requireThat(
+      isSeatIndex(to) && to !== ctx.seat && ctx.room.members[to],
+      "Choose another player at the table.",
+    );
+    requireRested(
+      member.gesture,
+      GESTURE_COOLDOWN,
+      "Give it a second before sending more.",
+    );
+    member.gesture = { id: gesture, to, eventId: requestId, at: Date.now() };
   },
   "team-name"(ctx) {
     const { name } = ctx.input;

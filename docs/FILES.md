@@ -50,6 +50,8 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 | `i18n.js`, `rules.js` | English/Chinese text and the How to Play guide |
 | `preferences.js`, `audio.js` | Settings dialog (including AI pace and Take Back), themes, card backs, synthesized sound cues |
 | `emotes.js`, `emote-ui.js`, `emote-icons.js` | Emote presets, the emote wheel and its Phosphor faces |
+| `gestures.js`, `gesture-ui.js`, `gesture-motion.js` | What players can send each other, the menu beside a seat, and the animations |
+| `table-talk.js` | What emotes and gestures share: the choice panel, the rest between sends, showing each event once |
 | `table-reactions.js` | When practice AI players emote: a cheered bomb, a surprised opponent, a partner going out |
 | `play-feedback.js` | The action indicator (your turn, waiting, paused, tribute, ...) |
 | `turn-clock.js`, `turn-clock-ui.js` | Optional turn timer |
@@ -73,6 +75,7 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 - `ai/check-refined.mjs`: asks the Neural AI and the original in that checkout for every move of many hands and counts the differences; `--save` writes `ai/refined-hands.json`, the hands the test replays.
 - `ai/build-network.mjs`: writes `dist/neural-weights.js`, for the first Neural AI, from a network trained in [LindenWang1/guandan-model](https://github.com/LindenWang1/guandan-model).
 - `tools/render-room.py`: renders the teahouse wall and floor, the seat tokens and the app icons in `dist/art/` (needs Python with NumPy and Pillow, and the KaiTi font from Windows for the coin).
+- `tools/render-props.py`: models and renders the flowers, eggs and other props in `dist/art/` (needs Python with NumPy and Pillow).
 - `tools/render-table.py`: renders the lacquer table pictures in `dist/art/` (needs Python with NumPy and Pillow).
 - `.prettierignore`: keeps Prettier off the generated weights files.
 
@@ -86,14 +89,14 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 Back and AI pace (`practice-options.test.mjs`), the tutorial (`tutorial.test.mjs`), and
 the Neural AI (`refined-ai.test.mjs`) and the first one (`neural-ai.test.mjs`), and the
 AI players' emote reactions
-(`table-reactions.test.mjs`), the card counter (`card-counter.test.mjs`) and the Daily Deal
+(`table-reactions.test.mjs`), gestures between players (`gestures.test.mjs`), the card counter (`card-counter.test.mjs`) and the Daily Deal
 (`daily-deal.test.mjs`), Hand Review (`hand-review.test.mjs`), and hints, the
 Combinations guide, table news and streaks (`table-news.test.mjs`).
 
 ## Docs
 
 - `DEPLOY.md`: running locally and deploying to Cloudflare.
-- `UPDATE-v4.4.md`: the latest changes. `UPDATE-v4.3.md`, `UPDATE-v4.2.md`, `UPDATE-v4.1.md`, `UPDATE-v4.0.md`, `UPDATE-v3.10.md`, `UPDATE-v3.9.md`, `UPDATE-v3.8.md`, `UPDATE-v3.7.md`, `UPDATE-v3.6.md`, `UPDATE-v3.5.1.md`, `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
+- `UPDATE-v4.5.md`: the latest changes. `UPDATE-v4.4.md`, `UPDATE-v4.3.md`, `UPDATE-v4.2.md`, `UPDATE-v4.1.md`, `UPDATE-v4.0.md`, `UPDATE-v3.10.md`, `UPDATE-v3.9.md`, `UPDATE-v3.8.md`, `UPDATE-v3.7.md`, `UPDATE-v3.6.md`, `UPDATE-v3.5.1.md`, `UPDATE-v3.5.md`, `UPDATE-v3.4.md`, `UPDATE-v3.3.md`, `UPDATE-v3.2.md`, `UPDATE-v3.1.md`, `UPDATE-v2.9.md`, `CHANGELOG-v2.md`, `REVIEW-v2.md`: history of earlier versions (they mention files from those releases that are no longer part of the project).
 - `screenshots/`: images used by the README and the earlier reviews.
 
 ## Not Committed

@@ -20,6 +20,11 @@ const validSeat = (s) =>
 // Moves that only make sense at the exact point in the hand they were made for.
 const SEAT_GONE = [401, 403, 404, 410];
 const GAME_MOVES = new Set(["play", "pass", "tribute"]);
+// Emotes and gestures never get in the way of a play: whichever comes second
+// waits its turn, and they try harder when the table is busy.
+const TABLE_TALK = new Set(["emote", "gesture"]);
+const TRIES = 2,
+  TALK_TRIES = 5;
 const gamePoint = ({ game }) =>
   game &&
   [
@@ -55,6 +60,7 @@ export class OnlineRoom {
     this.latest = null;
     this.timer = null;
     this.pending = null;
+    this.settling = null;
     this.stopped = false;
     this.failures = 0;
   }
@@ -210,26 +216,37 @@ export class OnlineRoom {
   async sendPastConflict(action, payload) {
     const send = () => {
       this.pending = {
+        requestId: crypto.randomUUID(),
         ...payload,
         action,
         version: this.latest.room.version,
-        requestId: crypto.randomUUID(),
       };
       return this.sendOnceMore(this.pending);
     };
     const before = gamePoint(this.latest);
-    try {
-      return await send();
-    } catch (error) {
-      if (error.status !== 409) throw error;
-      await this.recoverFrom(error);
-      const moved = gamePoint(this.latest) !== before;
-      if (this.stopped || (moved && GAME_MOVES.has(action))) throw error;
-      return send();
-    }
+    const outdated = () =>
+      this.stopped ||
+      (GAME_MOVES.has(action) && gamePoint(this.latest) !== before);
+    for (let left = TABLE_TALK.has(action) ? TALK_TRIES : TRIES; ; left--)
+      try {
+        return await send();
+      } catch (error) {
+        if (error.status !== 409 || left === 1) throw error;
+        await this.recoverFrom(error);
+        if (outdated()) throw error;
+      }
+  }
+  waitsItsTurn(action) {
+    return (
+      this.pending &&
+      (TABLE_TALK.has(action) || TABLE_TALK.has(this.pending.action))
+    );
   }
   async action(action, payload = {}) {
+    while (this.waitsItsTurn(action)) await this.settling;
     this.requireCanAct();
+    let settled;
+    this.settling = new Promise((resolve) => (settled = resolve));
     try {
       const data = await this.sendPastConflict(action, payload);
       if (action === "leave") this.forget();
@@ -243,6 +260,7 @@ export class OnlineRoom {
       throw error;
     } finally {
       this.pending = null;
+      settled();
     }
   }
   failed(error) {

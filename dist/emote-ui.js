@@ -5,20 +5,10 @@ import {
   validEmote,
 } from "./emotes.js";
 import { emoteIcon } from "./emote-icons.js";
+import { createEventFeed, createPacer, createPicker } from "./table-talk.js";
 
 const emoteFace = (emote) =>
   `<span class="emote-face" data-mood="${emote.mood}">${emoteIcon(emote.icon)}</span>`;
-const WHEEL_KEYS = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-};
-function nextWheelIndex(key, current, count) {
-  if (key === "Home") return 0;
-  if (key === "End") return count - 1;
-  return (current + WHEEL_KEYS[key] + count) % count;
-}
 
 // The wheel opens above its button; near either edge of the window it slides
 // inward so every emote stays in view, and it still grows out of the button.
@@ -32,6 +22,12 @@ function placeWheel(wheel, toggle) {
   const button = toggle.getBoundingClientRect();
   const originX = button.left + button.width / 2 - (r.left + shift);
   wheel.style.transformOrigin = `${originX}px calc(100% + ${button.height / 2 + 10}px)`;
+}
+
+// Upright phones leave your own seat out, so your emotes rise from your hand.
+function bubbleHost(seat) {
+  const player = document.getElementById(`player-${seat}`);
+  return player.offsetWidth ? player : document.querySelector(".hand-panel");
 }
 
 export function createEmotes({ send, onError }) {
@@ -51,117 +47,70 @@ export function createEmotes({ send, onError }) {
   const slots = [...wheel.children];
   wheel.style.setProperty("--slots", slots.length);
   slots.forEach((button, slot) => button.style.setProperty("--slot", slot));
-  const seen = new Map(),
-    timers = new Map();
-  let cooldown = 0,
-    cooldownTimer = null,
-    pending = false,
-    context = "";
-  function close(restore = false) {
-    wheel.hidden = true;
-    toggle.setAttribute("aria-expanded", "false");
-    if (restore) toggle.focus();
+
+  const feed = createEventFeed("emote"),
+    bubbles = new Map();
+  let context = "";
+  const pacer = createPacer({
+    rest: EMOTE_COOLDOWN,
+    onRest(resting) {
+      toggle.setAttribute("aria-disabled", String(resting));
+      toggle.title = resting ? "Emotes are cooling down." : "";
+    },
+  });
+  function clear(seat) {
+    const shown = bubbles.get(seat);
+    clearTimeout(shown?.timer);
+    shown?.bubble.remove();
+    bubbles.delete(seat);
   }
-  function show(seat, id, duration = EMOTE_DURATION) {
-    if (!validEmote(id) || duration <= 0) return;
-    const player = document.getElementById(`player-${seat}`);
-    player.querySelector(".emote-bubble")?.remove();
-    clearTimeout(timers.get(seat));
+  function show(seat, id) {
+    if (!validEmote(id)) return;
+    clear(seat);
     const bubble = document.createElement("span");
     bubble.className = "emote-bubble";
     bubble.setAttribute("role", "status");
     bubble.innerHTML = `${emoteFace(EMOTES[id])}<small>${EMOTES[id].label}</small>`;
-    player.append(bubble);
-    timers.set(
-      seat,
-      setTimeout(() => bubble.remove(), duration),
-    );
+    bubbleHost(seat).append(bubble);
+    const timer = setTimeout(() => clear(seat), EMOTE_DURATION);
+    bubbles.set(seat, { bubble, timer });
   }
-  toggle.onclick = () => {
-    if (!wheel.hidden) return close();
-    wheel.hidden = false;
-    placeWheel(wheel, toggle);
-    toggle.setAttribute("aria-expanded", "true");
-    wheel.querySelector("button").focus();
-  };
-  host.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !wheel.hidden) {
-      event.stopPropagation();
-      close(true);
-    }
-    const movesFocus =
-      event.key === "Home" ||
-      event.key === "End" ||
-      Object.hasOwn(WHEEL_KEYS, event.key);
-    if (wheel.hidden || !movesFocus) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const buttons = [...wheel.querySelectorAll("button")];
-    const current = buttons.indexOf(document.activeElement);
-    buttons[nextWheelIndex(event.key, current, buttons.length)].focus();
-  });
-  document.addEventListener("click", (event) => {
-    if (!host.contains(event.target)) close();
-  });
-  host.addEventListener("focusout", (event) => {
-    if (!host.contains(event.relatedTarget)) close();
-  });
-  wheel.addEventListener("click", async (event) => {
-    const id = event.target.closest("[data-emote]")?.dataset.emote;
-    if (!id) return;
-    close(true);
-    if (pending || Date.now() < cooldown)
-      return onError("Wait a moment before sending another emote.");
-    pending = true;
-    toggle.disabled = true;
+  // Your own emote shows at once; it is taken back if it could not be sent.
+  async function sendEmote(id) {
+    const eventId = crypto.randomUUID();
+    feed.saw(eventId);
+    show(0, id);
     try {
-      const local = await send(id);
-      if (local) show(0, id);
-      cooldown = Date.now() + EMOTE_COOLDOWN;
-      toggle.title = "Emotes are cooling down.";
+      await pacer.send(() => send(id, eventId));
     } catch (error) {
+      clear(0);
       onError(error.message);
-    } finally {
-      pending = false;
-      clearTimeout(cooldownTimer);
-      cooldownTimer = setTimeout(
-        () => {
-          toggle.disabled = false;
-          toggle.removeAttribute("title");
-        },
-        Math.max(0, cooldown - Date.now()),
-      );
     }
+  }
+  const picker = createPicker({
+    panel: wheel,
+    place: placeWheel,
+    onChoose: (button) => sendEmote(button.dataset.emote),
   });
+  toggle.onclick = () => {
+    if (!pacer.resting) picker.toggle(toggle);
+  };
+  function changeTable(next) {
+    if (next === context) return;
+    context = next;
+    feed.clear();
+    [...bubbles.keys()].forEach(clear);
+    pacer.reset();
+    picker.close();
+  }
   return {
-    // An AI seat in practice reacts to the table the same way a person would.
-    react: (seat, id) => show(seat, id),
+    // An AI seat reacts to the table the same way a person would.
+    react: show,
     sync(room, practiceId) {
-      const next = room
-        ? `${room.code}:${room.seat}`
-        : `practice:${practiceId || "new"}`;
-      if (next !== context) {
-        context = next;
-        seen.clear();
-        timers.forEach(clearTimeout);
-        timers.clear();
-        clearTimeout(cooldownTimer);
-        toggle.disabled = false;
-        toggle.removeAttribute("title");
-        document.querySelectorAll(".emote-bubble").forEach((el) => el.remove());
-        cooldown = 0;
-        close();
-      }
-      room?.members.forEach((member, seat) => {
-        const emote = member?.emote;
-        if (!emote || seen.get(seat) === emote.eventId) return;
-        seen.set(seat, emote.eventId);
-        show(
-          (seat - room.seat + 4) % 4,
-          emote.id,
-          Math.min(EMOTE_DURATION, emote.remainingMs),
-        );
-      });
+      changeTable(
+        room ? `${room.code}:${room.seat}` : `practice:${practiceId || "new"}`,
+      );
+      if (room) feed.fresh(room).forEach(({ from, id }) => show(from, id));
     },
   };
 }
