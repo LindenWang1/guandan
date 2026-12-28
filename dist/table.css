@@ -439,8 +439,10 @@ button.quiet[aria-expanded="true"] {
   position: relative;
 }
 .table > * {
-  --art-w: min(100cqw, (100cqh + 34px) * 2.1538);
-  --art-h: calc(var(--art-w) / 2.1538);
+  /* In a short window the table stretches sideways rather than shrinking. */
+  --art-room: calc(100cqh + 34px);
+  --art-w: min(100cqw, var(--art-room) * 3.2);
+  --art-h: min(var(--art-room), var(--art-w) / 2.1538);
   --art-top: calc(100cqh + 50px - var(--art-h));
 }
 .table-surface {
@@ -955,10 +957,13 @@ button.bomb-label {
 .tribute-chip {
   position: absolute;
   z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
+  justify-content: start;
+  justify-items: start;
+  gap: 3px 6px;
+  padding: 5px 8px;
   border-radius: 6px;
   background: #0b0807d9;
   font-size: 0.75rem;
@@ -981,19 +986,19 @@ button.bomb-label {
   color: var(--card-red);
 }
 .north .tribute-chip {
-  bottom: 8px;
-  left: calc(100% + 14px);
-}
-.west .tribute-chip {
-  bottom: 8px;
+  bottom: 0;
   left: calc(100% + 10px);
 }
-.east .tribute-chip {
-  right: calc(100% + 10px);
-  bottom: 8px;
+/* Under the side seats, below whatever they just played. */
+:is(.west, .east) .tribute-chip {
+  top: calc(100% + 6px);
+}
+:is(.west, .east) .seat-play:not([hidden]) ~ .tribute-chip {
+  top: calc(100% + 44px);
 }
 .south .tribute-chip {
-  bottom: calc(100% + 6px);
+  bottom: 0;
+  left: calc(100% + 10px);
 }
 .south .seat-play {
   bottom: calc(100% + 6px);
@@ -1011,6 +1016,9 @@ button.bomb-label {
   container-type: inline-size;
   max-width: 1500px;
   margin-inline: auto;
+}
+.loose-hand {
+  container-type: inline-size;
 }
 /* One row on a wide window. Cards overlap just enough to fit. */
 .hand {
@@ -1406,6 +1414,7 @@ button.bomb-label {
 }
 [data-scene="title"] .table > * {
   --art-w: max(100cqw, 900px);
+  --art-h: calc(var(--art-w) / 2.1538);
   --art-top: calc(var(--rim) - var(--header-h));
 }
 [data-scene="title"] .table {
@@ -1831,6 +1840,7 @@ dialog:has(#hand-review) {
   }
   /* Tribute tags fold to two lines and hang under the side seats. */
   .tribute-chip {
+    display: flex;
     flex-wrap: wrap;
     justify-content: center;
     width: max-content;
@@ -1842,8 +1852,7 @@ dialog:has(#hand-review) {
     bottom: 0;
     left: calc(100% + 5px);
   }
-  .west .tribute-chip,
-  .east .tribute-chip {
+  :is(.west, .east) .tribute-chip.tribute-chip {
     top: calc(100% + 38px);
     right: auto;
     bottom: auto;
@@ -2063,11 +2072,12 @@ dialog:has(#hand-review) {
 
 /* Saved groups need room: a short, wide window gives them some of the table, and
    the buttons stay in reach while a phone scrolls. */
-@media (max-height: 760px) and (min-height: 521px) and (min-width: 761px) {
+@media (max-height: 760px) and (min-height: 521px) and (min-width: 761px) and (max-width: 999px) {
   #board:has(.grouped-area:not([hidden])) {
     --table-min: 200px;
   }
-  #board:has(.grouped-area:not([hidden])) :is(.seat-token, .last-action),
+  #board:has(.grouped-area:not([hidden]))
+    :is(.seat-fan, .seat-token, .last-action),
   #board:has(.grouped-area:not([hidden])) .player.south,
   .group-controls small {
     display: none;
@@ -2076,12 +2086,113 @@ dialog:has(#hand-review) {
     --card-w: 58px;
   }
 }
-@media (max-height: 760px) and (min-height: 521px) {
+@media (max-height: 760px) and (max-width: 999px) {
+  #board:has(.grouped-area:not([hidden])) .seat-fan {
+    display: none;
+  }
+}
+@media (max-height: 760px) and (min-height: 521px) and (max-width: 999px) {
   #board:has(.grouped-area:not([hidden])) .action-bar {
     position: sticky;
     z-index: 5;
     bottom: 0;
     background: var(--panel);
+  }
+}
+
+/* A wide window sets saved groups beside the loose cards, in one row at the
+   largest size that fits, and leaves the height to the table. */
+@media (min-width: 1000px) and (min-height: 521px) {
+  .hand-cards:has(.grouped-area:not([hidden])) {
+    --between: 30px;
+    --apart: 18px;
+    --room: calc(
+      min(100vw - 56px, 1500px) - var(--between) - var(--groups) * var(--apart)
+    );
+    --shared-w: clamp(52px, min(11dvh, var(--room) / var(--units)), 104px);
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: var(--between);
+    --loose-least: calc(var(--shared-w) * (1 + 0.5 * (var(--loose) - 1)));
+  }
+  .hand-cards:has(.stacked) {
+    --loose-least: calc(var(--shared-w) * (1 + 1.04 * (var(--loose) - 1)));
+  }
+  .hand-cards:has(.grouped-area:not([hidden])) .loose-hand {
+    flex: 0 1 calc(var(--shared-w) * (1 + 0.82 * (var(--loose) - 1)));
+    min-width: 0;
+  }
+  .hand-cards:has(.stacked):has(.grouped-area:not([hidden])) .loose-hand {
+    flex-basis: calc(var(--shared-w) * (1 + 1.04 * (var(--loose) - 1)));
+  }
+  .hand-cards:has(.empty-hand) .loose-hand {
+    display: none;
+  }
+  .hand-cards .grouped-area:not([hidden]) {
+    container-type: normal;
+    flex: none;
+    max-width: max(50%, 100% - var(--between) - var(--loose-least));
+    margin: 0;
+  }
+  .hand-cards:has(.empty-hand) .grouped-area {
+    max-width: 100%;
+  }
+  .hand-cards:has(.grouped-area:not([hidden])) :is(.hand, .grouped-list) {
+    --card-w: var(--shared-w);
+  }
+  .hand-cards .grouped-list {
+    gap: 10px var(--apart);
+  }
+}
+@media (min-width: 761px) and (min-height: 521px) and (max-height: 760px) {
+  :root {
+    --table-min: 224px;
+  }
+  .group-controls small {
+    display: none;
+  }
+}
+/* On a shallow table the far seat's play moves to its left and the side seats'
+   tribute stands beside them, clear of the cards in the middle. */
+@media (min-width: 761px) and (min-height: 521px) and (orientation: landscape) {
+  @container (max-height: 470px) {
+    .north .seat-play {
+      top: auto;
+      right: calc(100% + 10px);
+      bottom: 8px;
+    }
+    :is(.west, .east) .tribute-chip.tribute-chip {
+      top: auto;
+      bottom: 0;
+    }
+    .west .tribute-chip {
+      left: calc(100% + 8px);
+    }
+    .east .tribute-chip {
+      right: calc(100% + 8px);
+    }
+    .player.south {
+      top: auto;
+      bottom: 8px;
+      translate: -50% 0;
+    }
+  }
+  /* No room for the far hand under the score, or your coin under a neighbor. */
+  @container (max-height: 390px) {
+    .north .seat-fan,
+    .south .seat-token {
+      display: none;
+    }
+    .player.north {
+      --token: 40px;
+    }
+  }
+  /* Your hand is right below, so your seat gives way to your neighbor's. */
+  @container (max-height: 285px) {
+    .player.south:not(.spectating *) {
+      display: none;
+    }
   }
 }
 
@@ -2091,8 +2202,7 @@ dialog:has(#hand-review) {
   .north .seat-fan {
     height: 44px;
   }
-  .table[data-phase="tribute"] .table-title,
-  #board:has(.grouped-area:not([hidden])) .seat-fan {
+  .table[data-phase="tribute"] .table-title {
     display: none;
   }
   .lobby-bottom {
@@ -2266,8 +2376,10 @@ dialog:has(#hand-review) {
     bottom: 0;
     left: auto;
   }
-  .west .tribute-chip,
-  .east .tribute-chip {
+  .tribute-chip {
+    display: flex;
+  }
+  :is(.west, .east) .tribute-chip.tribute-chip {
     top: auto;
     right: auto;
     bottom: calc(100% + 4px);

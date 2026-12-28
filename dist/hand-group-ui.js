@@ -3,6 +3,18 @@ import { declarationLabel, suitedLabel } from "./engine.js";
 import { autoGroup, findBombs, rankStacks } from "./hand-sort.js";
 import { asDrawn } from "./card-view.js";
 
+// How far each card sits from the last, in card widths.
+const GROUP_SPREAD = 0.5;
+const STACK_SPREAD = 1.04;
+const fanWidth = (count, spread = GROUP_SPREAD) =>
+  count ? 1 + spread * (count - 1) : 0;
+// How wide the loose cards and saved groups are side by side, in card widths.
+export const cardsAcross = (loose, groupSizes, stacked) =>
+  [
+    fanWidth(loose, stacked ? STACK_SPREAD : GROUP_SPREAD),
+    ...groupSizes.map((size) => fanWidth(size)),
+  ].reduce((total, width) => total + width, 0);
+
 export function createHandGrouping({
   getGame,
   getSelected,
@@ -16,7 +28,7 @@ export function createHandGrouping({
   cardHTML,
   escape,
 }) {
-  const hand = document.getElementById("hand"),
+  const handCards = document.querySelector(".hand-cards"),
     bar = document.createElement("div");
   bar.className = "group-controls";
   bar.id = "group-controls";
@@ -24,7 +36,7 @@ export function createHandGrouping({
   let expanded = false;
   bar.innerHTML =
     '<div class="group-buttons quick-buttons"><button id="auto-group" type="button">Auto-Group</button><button id="find-bomb" type="button">Find Bomb</button><button id="find-flush" type="button">Find Straight Flush</button></div><div class="group-buttons"><button id="group-selected" type="button">Group Selected</button><button id="release-group" type="button">Release Group</button><button id="group-left" type="button">Move Group Left</button><button id="group-right" type="button">Move Group Right</button><button id="reset-groups" type="button">Reset Groups</button></div><label id="group-choice-label" hidden><span>Group As</span><select id="group-choice" aria-label="Group As"></select></label><small id="group-help">Select a valid combination to keep it together. Click a group name to select its cards.</small>';
-  hand.before(bar);
+  handCards.before(bar);
   const tray = document.createElement("section");
   tray.id = "grouped-cards";
   tray.className = "grouped-area";
@@ -32,7 +44,7 @@ export function createHandGrouping({
   tray.setAttribute("aria-labelledby", "grouped-title");
   tray.innerHTML =
     '<div class="grouped-intro"><h3 id="grouped-title">Grouped Cards</h3><p>Saved for later. Select a group name when you want to play it.</p></div><div class="grouped-list"></div>';
-  hand.after(tray);
+  handCards.append(tray);
   const groupList = tray.querySelector(".grouped-list");
   document.getElementById("organize-btn").onclick = () => {
     expanded = !expanded;
@@ -41,6 +53,17 @@ export function createHandGrouping({
       .setAttribute("aria-expanded", String(expanded));
     refreshControls();
   };
+  // How wide everything is, counted in cards, so loose cards and saved groups
+  // can share one row at the largest size that fits (table.css).
+  function measureCards(loose, stacked) {
+    const grouped = groups.groups.map((g) => g.ids.length);
+    handCards.style.setProperty(
+      "--units",
+      cardsAcross(loose.length, grouped, stacked),
+    );
+    handCards.style.setProperty("--loose", loose.length);
+    handCards.style.setProperty("--groups", grouped.length);
+  }
   const el = (id) => bar.querySelector("#" + id),
     groups = new HandGroups();
   let context = "",
@@ -212,10 +235,12 @@ export function createHandGrouping({
       if (asDrawn(groupList.innerHTML) !== groupedHTML)
         groupList.innerHTML = groupedHTML;
       const loose = sections.filter((s) => !s.id).flatMap((s) => s.cards);
+      const stacks = getLayout() === "stacks" ? rankStacks(loose) : null;
+      measureCards(stacks ?? loose, !!stacks);
       // Stacked layout: cards of the same rank share a column.
       return (
-        (getLayout() === "stacks"
-          ? rankStacks(loose)
+        (stacks
+          ? stacks
               .map(
                 (stack) =>
                   `<div class="rank-stack" data-depth="${Math.min(stack.length, 10)}">${stack.map((c) => cardHTML(c, true)).join("")}</div>`,

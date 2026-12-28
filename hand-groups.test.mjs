@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { cardsAcross } from "./dist/hand-group-ui.js";
 import { HandGroups } from "./dist/hand-groups.js";
 import { deck, moves } from "./dist/engine.js";
 const cards = deck(),
@@ -85,4 +86,11 @@ test("restored groups survive updates and reject malformed or stale stored data"
   ]);
   invalid.sync(hand, 2);
   assert.equal(invalid.groups.length, 0);
+});
+
+test("loose cards and groups are measured together so they can share a row", () => {
+  assert.equal(cardsAcross(1, [], false), 1);
+  assert.equal(cardsAcross(5, [5, 3], false), 3 + 3 + 2);
+  assert.equal(cardsAcross(0, [2], false), 1.5);
+  assert.ok(cardsAcross(5, [5], true) > cardsAcross(5, [5], false));
 });
