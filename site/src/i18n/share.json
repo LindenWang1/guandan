@@ -1,0 +1,60 @@
+{
+  "en": {
+    "home": {
+      "alt": "Guandan, the partnership card game, with a deck of cards bursting out of a cracked egg",
+      "headline": "Guandan",
+      "tagline": [
+        "The partnership card game,",
+        "free in your browser"
+      ],
+      "footnote": "Five levels of AI · English and 中文"
+    },
+    "endgames": {
+      "alt": "Guandan endgames, with a deck of cards bursting out of a cracked egg",
+      "headline": "Endgames",
+      "tagline": [
+        "Thirty puzzles, each with",
+        "exactly one winning lead"
+      ],
+      "footnote": "Every card face up · A new one each day"
+    },
+    "rules": {
+      "alt": "The rules of Guandan, with a deck of cards bursting out of a cracked egg",
+      "headline": "The rules",
+      "tagline": [
+        "Guandan on one page,",
+        "free to read and print"
+      ],
+      "footnote": "Ten combinations · Wild cards · Tribute"
+    }
+  },
+  "zh": {
+    "home": {
+      "alt": "掼蛋，四人两队的纸牌游戏，一副牌从裂开的蛋里飞出来",
+      "headline": "掼蛋",
+      "tagline": [
+        "四人两队的纸牌游戏，",
+        "在浏览器里免费开打"
+      ],
+      "footnote": "五个难度的 AI · 中文和 English"
+    },
+    "endgames": {
+      "alt": "掼蛋残局，一副牌从裂开的蛋里飞出来",
+      "headline": "掼蛋残局",
+      "tagline": [
+        "三十道明牌残局，",
+        "每题只有一种领牌能赢"
+      ],
+      "footnote": "每天一道，从热身到难倒专家"
+    },
+    "rules": {
+      "alt": "掼蛋规则，一副牌从裂开的蛋里飞出来",
+      "headline": "掼蛋规则",
+      "tagline": [
+        "一页看懂掼蛋，",
+        "可以免费打印"
+      ],
+      "footnote": "十种牌型 · 逢人配 · 进贡"
+    }
+  }
+}
