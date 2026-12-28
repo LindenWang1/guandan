@@ -15,6 +15,15 @@ export const cardsAcross = (loose, groupSizes, stacked) =>
     ...groupSizes.map((size) => fanWidth(size)),
   ].reduce((total, width) => total + width, 0);
 
+// Stacked layout: cards of the same rank share a column.
+export const stacksHTML = (stacks, cardHTML) =>
+  stacks
+    .map(
+      (stack) =>
+        `<div class="rank-stack" data-depth="${Math.min(stack.length, 10)}">${stack.map(cardHTML).join("")}</div>`,
+    )
+    .join("");
+
 export function createHandGrouping({
   getGame,
   getSelected,
@@ -237,15 +246,9 @@ export function createHandGrouping({
       const loose = sections.filter((s) => !s.id).flatMap((s) => s.cards);
       const stacks = getLayout() === "stacks" ? rankStacks(loose) : null;
       measureCards(stacks ?? loose, !!stacks);
-      // Stacked layout: cards of the same rank share a column.
       return (
         (stacks
-          ? stacks
-              .map(
-                (stack) =>
-                  `<div class="rank-stack" data-depth="${Math.min(stack.length, 10)}">${stack.map((c) => cardHTML(c, true)).join("")}</div>`,
-              )
-              .join("")
+          ? stacksHTML(stacks, (c) => cardHTML(c, true))
           : loose.map((c) => cardHTML(c, true)).join("")) ||
         (groups.groups.length
           ? '<div class="empty-hand">All your cards are grouped below.</div>'

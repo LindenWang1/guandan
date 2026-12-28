@@ -24,6 +24,8 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 | `table-motion.js` | The deal from the table to every seat, plays flying in from their seat (with a bomb impact), the camera move from the opening to the table, and the hand gliding when re-sorted; nothing moves under reduced motion |
 | `card-swipe.js` | Sweep across cards to select or deselect several at once |
 | `icons.js` | Inline Phosphor icons (MIT), such as the robot that marks an AI seat |
+| `table-identity.js` | Team names, player names and seat tokens: defaults, choices and saving |
+| `team-editor.js` | The Teams & Seats dialog, for practice and online |
 | `table-status.js` | Per-seat labels: to play, passed, cards on table, finished, place |
 | `online.js` | Room connection, saved seat, retries and stale-response protection |
 | `practice-session.js`, `stats.js` | Saving practice games on the device; win statistics |

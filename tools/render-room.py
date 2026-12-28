@@ -1,6 +1,6 @@
 """Paints the teahouse around the table: the moon window you look at before a
-game, the floor you look down on while you play, and a carved token for each
-seat.
+game, the floor you look down on while you play, and the carved tokens that mark
+the seats.
 
     python tools/render-room.py            # everything
     python tools/render-room.py tokens     # or: wall, floor, icons
@@ -399,6 +399,104 @@ def coin_token():
     save_token("coin", picture, d, smooth(0.212, 0.226, square))
 
 
+def moon_token():
+    """Night-blue lapis: a silver crescent over a bank of cloud."""
+    n, x, y, d = disc()
+    crescent = smooth(0.46, 0.44, np.hypot(x + 0.02, y + 0.16)) * smooth(0.375, 0.395, np.hypot(x - 0.17, y + 0.25))
+    cloud = np.zeros_like(d)
+    for cx, cy, r in ((-0.44, 0.50, 0.19), (-0.17, 0.41, 0.24), (0.15, 0.47, 0.21), (0.43, 0.53, 0.16)):
+        curl = np.hypot(x - cx, y - cy) / r
+        lines = np.maximum(smooth(0.16, 0.08, np.abs(curl - 0.88)), smooth(0.14, 0.07, np.abs(curl - 0.48)))
+        cloud = np.where(curl < 1, lines, cloud)
+    stars = np.zeros_like(d)
+    for sx, sy, r in ((0.30, -0.30, 0.055), (0.54, -0.04, 0.04), (-0.60, -0.08, 0.045), (0.12, -0.62, 0.035)):
+        stars = np.maximum(stars, smooth(r, r * 0.6, np.hypot(x - sx, y - sy)))
+    silver = np.maximum.reduce([crescent, cloud * bevel(d, 0.84, 0.02), stars, bevel(np.abs(d - 0.92), 0.045, 0.02)])
+    flecks = smooth(0.70, 0.80, noise((n, n), n / 46, 51, 2)) * (1 - silver)
+    stone = colour("#1c3f86") * (0.6 + 0.8 * noise((n, n), n / 4, 52))[..., None]
+    stone = over(over(stone, colour("#c9a24e"), flecks * 0.6), colour("#d9dde0"), silver)
+    height = 0.10 * bevel(d, 0.985, 0.05) + 0.05 * silver
+    save_token("moon", relief(soften(height / 0.25, FINE) * 0.25, stone, 0.7), d)
+
+
+def plum_token():
+    """Carved amethyst: one plum blossom, its petals round and close."""
+    n, x, y, d = disc()
+    height = 0.10 * bevel(d, 0.985, 0.05) + 0.05 * bevel(np.abs(d - 0.91), 0.05, 0.03)
+    bloom = np.zeros_like(d)
+    for k in range(5):
+        a = -np.pi / 2 + k * 2 * np.pi / 5
+        r = np.hypot(x - 0.40 * np.cos(a), y - 0.40 * np.sin(a)) / 0.315
+        petal = 0.05 + 0.075 * np.sqrt(np.clip(1 - r**2, 0, 1)) - 0.03 * smooth(0.7, 0.0, r)
+        bloom = np.where(r < 1, np.maximum(bloom, petal), bloom)
+    a = np.arctan2(y, x) * 15 / (2 * np.pi)
+    stamen = smooth(0.012, 0.005, np.abs(np.mod(a, 1) - 0.5) * d * 0.42) * (d > 0.10) * (d < 0.30)
+    beads = smooth(0.032, 0.018, np.hypot((np.mod(a, 1) - 0.5) * 0.126, d - 0.30))
+    heart = np.maximum.reduce([stamen, beads, smooth(0.105, 0.085, d)])
+    height = height + bloom + 0.035 * heart
+    veins = noise((n, n), n / 3, 53)
+    stone = colour("#7d4a86") + (colour("#c79ac0") - colour("#7d4a86")) * smooth(0.40, 0.9, veins)[..., None]
+    stone = over(over(stone, colour("#eccbd8"), 0.75 * (bloom > 0)), colour("#d8a13f"), heart)
+    save_token("plum", relief(soften(height / 0.3, FINE) * 0.3, stone, 0.6, 0.22, colour("#d58fb8")), d)
+
+
+def bamboo_token():
+    """Old bone, with green bamboo cut into it like a mahjong tile."""
+    n, x, y, d = disc()
+    stalks, leaves = np.zeros_like(d), np.zeros_like(d)
+    for at, lean, wide, low, high in ((-0.26, 0.05, 0.085, -0.70, 0.70), (0.04, -0.04, 0.10, -0.80, 0.80), (0.33, 0.06, 0.07, -0.60, 0.66)):
+        across = np.abs(x - at - lean * y)
+        joint = np.mod(y + at, 0.36) / 0.36
+        swell = wide * (1 + 0.16 * smooth(0.10, 0.0, np.minimum(joint, 1 - joint)))
+        node = smooth(0.025, 0.045, np.minimum(joint, 1 - joint))
+        stalks = np.maximum(stalks, smooth(swell, swell - 0.02, across) * node * (y > low) * (y < high))
+    for lx, ly, turn, reach in ((0.20, -0.40, 0.5, 0.40), (0.20, -0.40, 1.15, 0.32), (-0.34, -0.10, 2.5, 0.36), (-0.34, -0.10, 1.85, 0.30), (0.42, 0.18, 0.75, 0.32)):
+        along = (x - lx) * np.cos(turn) + (y - ly) * np.sin(turn)
+        across = -(x - lx) * np.sin(turn) + (y - ly) * np.cos(turn)
+        t = np.clip(along / reach, 0, 1)
+        half = 0.062 * np.sin(np.pi * t**0.7)
+        leaves = np.maximum(leaves, smooth(0.0, 0.014, half - np.abs(across)) * (along > 0) * (along < reach))
+    face = bevel(d, 0.80, 0.02)
+    cut = np.maximum(stalks, leaves) * face
+    border = smooth(0.022, 0.012, np.abs(d - 0.86))
+    grain = 0.5 + 0.5 * np.sin((x + 0.25 * noise((n, n), n / 3, 54)) * 70)
+    bone = colour("#e6d3a8") * (0.86 + 0.10 * grain + 0.10 * noise((n, n), n / 6, 55))[..., None]
+    green = over(np.broadcast_to(colour("#1f6b3f"), (n, n, 3)), colour("#3f9150"), leaves)
+    paint = over(over(bone, green, cut), colour("#9c2b20"), border)
+    height = 0.11 * bevel(d, 0.985, 0.09) - 0.035 * np.maximum(cut, border)
+    save_token("bamboo", relief(soften(height / 0.25 + 0.2, FINE) * 0.25, paint, 0.55), d, light=0.7)
+
+
+def koi_token():
+    """Black lacquer with a pair of gold and vermilion carp circling."""
+    n, x, y, d = disc()
+    fish, scales, red = (np.zeros_like(d) for _ in range(3))
+    for turn in (0.0, np.pi):
+        a = np.mod(np.arctan2(y, x) + turn + 0.35, 2 * np.pi)
+        t = a / 2.35
+        off = d - 0.50 - 0.035 * np.sin(a * 2.6)
+        body = 0.175 * np.sin(np.pi * np.clip(t, 0, 0.86) ** 0.72) ** 0.75
+        tail = 0.20 * smooth(0.80, 1.06, t) * (1 - 0.55 * smooth(0.09, 0.0, np.abs(off)) * smooth(0.92, 1.1, t))
+        half = np.where(t < 0.82, body, np.maximum(body * (t < 0.9), 0.035 + tail)) * (t < 1.1)
+        shape = smooth(0.0, 0.018, half - np.abs(off))
+        fins = smooth(0.0, 0.015, 0.075 - np.abs(np.abs(off) - 0.19) - 0.5 * np.abs(t - 0.36)) * (t < 0.6)
+        fish = np.maximum.reduce([fish, shape, fins])
+        u, v = a * 9, off * 17
+        row = np.mod(np.hypot(np.mod(u + 0.5 * np.mod(np.floor(v), 2), 1) - 0.1, np.mod(v, 1) - 0.5), 1)
+        scales = np.maximum(scales, shape * smooth(0.10, 0.04, np.abs(row - 0.55)) * (t > 0.24) * (t < 0.8))
+        patch = smooth(0.50, 0.56, noise((n, n), n / 6, 57 + int(turn)))
+        red = np.maximum(red, shape * patch)
+        eye = smooth(0.026, 0.016, np.hypot((t - 0.12) * 1.1, np.abs(off) - 0.055))
+        fish = fish * (1 - eye)
+    rim = bevel(np.abs(d - 0.92), 0.045, 0.02)
+    ripples = smooth(0.10, 0.03, np.abs(np.mod(d * 11, 1) - 0.5)) * bevel(d, 0.84, 0.02) * (1 - fish)
+    gold = np.maximum(fish, rim)
+    lacquer = np.broadcast_to(colour("#15100f"), (n, n, 3))
+    paint = over(over(over(lacquer, colour("#5a4a34"), ripples * 0.5), colour("#dca545"), gold), colour("#cf3d22"), red * 0.9)
+    height = 0.10 * bevel(d, 0.985, 0.05) + 0.05 * gold - 0.018 * scales
+    save_token("koi", relief(soften(height / 0.25, FINE * 0.8) * 0.25, paint, 0.85, leaf=colour("#ffe3b0")), d, light=0.62)
+
+
 def icons():
     """The app's icon: your coin on cinnabar, with room for a round crop."""
     size = 512
@@ -422,7 +520,10 @@ PAINT = {
         wall("tall", (900, 1500), (450, 520), 350, [(118, 150, 64), (782, 150, 64)]),
     ),
     "floor": floor,
-    "tokens": lambda: (jade_token(), river_token(), lotus_token(), coin_token()),
+    "tokens": lambda: (
+        jade_token(), river_token(), lotus_token(), coin_token(),
+        moon_token(), plum_token(), bamboo_token(), koi_token(),
+    ),
     "icons": icons,
 }
 for part in [a for a in sys.argv[1:] if a in PAINT] or PAINT:

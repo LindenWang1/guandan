@@ -32,6 +32,7 @@ test("the scoreboard opens only when asked, and offers a rematch after a match",
       showModal: (title, html) => shown.push({ title, html }),
       closeModal: () => {},
       canDeal: () => true,
+      teamHTML: (team) => ["Your Team", "Opponents"][team],
       playAgain: () => rematches++,
     });
     ui.observe();

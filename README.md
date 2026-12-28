@@ -111,7 +111,7 @@ Needs Node.js 24+ and pnpm 11.25.0 (`npm install -g pnpm@11.25.0`).
 ```bash
 pnpm install --frozen-lockfile
 pnpm start            # http://127.0.0.1:4174, with practice AND online rooms (local database)
-pnpm test             # 191 tests: rules, AI, online rooms, AI seats, translations
+pnpm test             # 198 tests: rules, AI, online rooms, AI seats, translations
 pnpm arena            # Expert vs Hard AI match; or: node ai/arena.mjs expert medium 300
 pnpm build:demo       # demo/site/ for GitHub Pages, and demo/guandan-demo.html, one file to open anywhere
 ```
@@ -209,7 +209,7 @@ ai/build-refined.mjs  writes dist/refined-weights.js from the research repositor
 ai/check-refined.mjs  compares the Neural AI with the original, move for move
 ai/build-network.mjs  writes dist/neural-weights.js, for the first Neural AI
 db/, drizzle/      database schema and migrations
-*.test.mjs         191 automated tests
+*.test.mjs         198 automated tests
 docs/              deployment guide, file guide, earlier changelog, review notes, screenshots
 site/              the website (Next.js), with a tested copy of the engine
 .github/workflows/ ci.yml (game tests), pages.yml (practice site) and site.yml (website)

@@ -1,9 +1,5 @@
 import { promotionFor, readScorebook } from "./scorebook.js";
 
-const TEAM_NAMES = {
-  seated: ["Your Team", "Opponents"],
-  watching: ["Team A", "Team B"],
-};
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const scoringKey = () =>
   [2, 3, 4]
@@ -18,15 +14,14 @@ export function createScoreboard({
   closeModal,
   canDeal,
   playAgain,
+  teamHTML,
 }) {
-  const teamName = (i) =>
-    TEAM_NAMES[getRoom()?.spectator ? "watching" : "seated"][i];
   function teamCardHTML(i, book, winner) {
     const won = winner === i;
     const seal = won
       ? '<span class="winner-seal">★ <span>Match Winners</span></span>'
       : "";
-    return `<section class="tally-team tally-team-${i} ${won ? "tally-winner" : ""}"><div class="tally-heading"><h3>${teamName(i)}</h3>${seal}</div><p class="tally-names">${nameHTML(i)} &amp; ${nameHTML(i + 2)}</p><div class="tally-points"><strong translate="no">${book.points[i]}</strong><span>Points Earned</span></div><dl><div><dt>Net Points</dt><dd translate="no">${signed(book.points[i] - book.points[1 - i])}</dd></div><div><dt>Hands Won</dt><dd translate="no">${book.handWins[i]}</dd></div><div><dt>Matches Won</dt><dd translate="no">${book.matchWins[i]}</dd></div></dl></section>`;
+    return `<section class="tally-team tally-team-${i} ${won ? "tally-winner" : ""}"><div class="tally-heading"><h3>${teamHTML(i)}</h3>${seal}</div><p class="tally-names">${nameHTML(i)} &amp; ${nameHTML(i + 2)}</p><div class="tally-points"><strong translate="no">${book.points[i]}</strong><span>Points Earned</span></div><dl><div><dt>Net Points</dt><dd translate="no">${signed(book.points[i] - book.points[1 - i])}</dd></div><div><dt>Hands Won</dt><dd translate="no">${book.handWins[i]}</dd></div><div><dt>Matches Won</dt><dd translate="no">${book.matchWins[i]}</dd></div></dl></section>`;
   }
   const playerRowHTML = (p, book) =>
     `<tr><th scope="row"><i class="tally-dot team-${p % 2}" aria-hidden="true"></i>${nameHTML(p)}</th><td translate="no">${book.handWins[p % 2]}</td><td translate="no">${book.firsts[p]}</td><td translate="no">${book.matchWins[p % 2]}</td></tr>`;

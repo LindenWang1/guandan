@@ -298,9 +298,9 @@ select {
   justify-content: flex-end;
   gap: 6px;
 }
-.lobby-seat.ai-seat .avatar .icon {
-  width: 20px;
-  height: 20px;
+.lobby-seat .token-art {
+  width: 42px;
+  height: 42px;
 }
 .bot-level {
   display: flex;
@@ -874,6 +874,89 @@ body[data-team-perspective="b"] {
 }
 .lobby-teams > div:last-child h2 {
   color: var(--team-color-b);
+}
+/* Teams & Seats */
+.team-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px 28px;
+}
+.team-columns [data-team] > :is(label, h3) {
+  margin: 0 0 6px;
+}
+.seat-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.seat-choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 8px 10px;
+  border-radius: 12px;
+  background: #30231d0d;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.seat-choice .token-art {
+  width: 60px;
+  height: 60px;
+}
+.seat-choice small {
+  display: block;
+  color: var(--muted);
+}
+.team-editor [aria-pressed="true"] {
+  --edge: transparent;
+  outline: 3px solid var(--gold);
+  outline-offset: 0;
+}
+.team-editor [aria-pressed="true"]:focus-visible {
+  outline-offset: 3px;
+}
+.seat-details {
+  margin-top: 24px;
+}
+#modal-body .seat-details h3 {
+  margin: 16px 0 10px;
+}
+.token-choices {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 10px;
+}
+.token-choice {
+  display: grid;
+  place-items: center;
+  padding: 7px;
+  --edge: transparent;
+}
+.token-choice .token-art {
+  width: 100%;
+  max-width: 58px;
+  aspect-ratio: 1;
+}
+.team-editor-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+  margin-top: 18px;
+}
+.team-editor-end p {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .token-choices {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 .timer-settings {
   display: grid;

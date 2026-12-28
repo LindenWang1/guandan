@@ -103,6 +103,7 @@
         ><button id="history-btn">Hand History</button
         ><button id="rules-btn">How to Play</button
         ><button data-action="combinations">Combinations</button
+        ><button id="teams-btn" data-action="teams">Teams & Seats</button
         ><button id="settings-btn">Settings</button
         ><button data-action="turn-timer">Turn Timer</button
         ><button id="sound-btn" aria-pressed="false">Sound Off</button
@@ -145,15 +146,27 @@
         <section class="table" aria-label="Guandan card table">
           <div class="table-surface" aria-hidden="true"></div>
           <div id="player-2" class="player north">
-            <i class="seat-token" aria-hidden="true"></i>
+            <i
+              class="seat-token token-art"
+              data-token="jade"
+              aria-hidden="true"
+            ></i>
             <div class="nameplate"><b>Jade</b><small>27 cards</small></div>
           </div>
           <div id="player-3" class="player west">
-            <i class="seat-token" aria-hidden="true"></i>
+            <i
+              class="seat-token token-art"
+              data-token="lotus"
+              aria-hidden="true"
+            ></i>
             <div class="nameplate"><b>Lotus</b><small>27 cards</small></div>
           </div>
           <div id="player-1" class="player east">
-            <i class="seat-token" aria-hidden="true"></i>
+            <i
+              class="seat-token token-art"
+              data-token="river"
+              aria-hidden="true"
+            ></i>
             <div class="nameplate"><b>River</b><small>27 cards</small></div>
           </div>
           <div
@@ -168,7 +181,11 @@
             </div>
           </div>
           <div id="player-0" class="player south">
-            <i class="seat-token" aria-hidden="true"></i>
+            <i
+              class="seat-token token-art"
+              data-token="coin"
+              aria-hidden="true"
+            ></i>
             <div class="nameplate"><b>You</b><small>Your seat</small></div>
           </div>
         </section>

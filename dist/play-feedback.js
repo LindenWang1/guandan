@@ -36,6 +36,14 @@ const STATES = [
     waiting("Watching Live", "All hands are private."),
   ],
   [
+    ({ remaining, partner }) => !remaining && partner,
+    ({ partner }) =>
+      waiting(
+        `Watching ${partner}’s Hand`,
+        "You’re out, so you can see your partner’s cards.",
+      ),
+  ],
+  [
     ({ remaining }) => !remaining,
     waiting("You’re Out", "Cheer on your partner."),
   ],
@@ -49,5 +57,8 @@ const NOT_YOUR_TURN = waiting(
   "You can organize your hand while you wait.",
 );
 
-export const playFeedback = (table) =>
-  STATES.find(([applies]) => applies(table))?.[1] ?? NOT_YOUR_TURN;
+export function playFeedback(table) {
+  const state = STATES.find(([applies]) => applies(table))?.[1];
+  if (typeof state === "function") return state(table);
+  return state ?? NOT_YOUR_TURN;
+}

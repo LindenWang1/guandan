@@ -1,7 +1,9 @@
 import { browserStorage, practiceSession } from "./practice-session.js";
 import { createPlayedHistory } from "./played-history.js";
-import { createHandGrouping } from "./hand-group-ui.js";
-import { validSort } from "./hand-sort.js";
+import { createHandGrouping, stacksHTML } from "./hand-group-ui.js";
+import { arrange, rankStacks, validSort } from "./hand-sort.js";
+import { createTableIdentity } from "./table-identity.js";
+import { createTeamEditor, tokenHTML } from "./team-editor.js";
 import { createTakeBack } from "./take-back.js";
 import { createTutorial } from "./tutorial.js";
 import { installLanguageToggle } from "./i18n.js";
@@ -63,7 +65,7 @@ import {
 } from "./table-motion.js";
 import { installCardSwipe } from "./card-swipe.js";
 import { dealReaction, reactionTo, REACTION_DELAY } from "./table-reactions.js";
-import { closeIcon, robotIcon, tableIcons } from "./icons.js";
+import { closeIcon, tableIcons } from "./icons.js";
 import { chooseTributeReturn } from "./expert-ai.js";
 import { chooseRefined, loadRefined } from "./refined-ai.js";
 import {
@@ -105,12 +107,21 @@ const stats = practiceStats(browserStorage()),
   session = practiceSession(),
   // The Daily Deal keeps its own save, so a practice match waits for you.
   dailySession = practiceSession(browserStorage(), "guandan-daily-table-v1");
+const identity = createTableIdentity({
+  storage: browserStorage(),
+  getRoom: () => room,
+});
 const playedDailyLast = () => loadPref("guandan-table", "practice") === "daily";
+const savedDaily = () => {
+  const saved = dailySession.load();
+  return saved && identity.seatPlayers(saved);
+};
 const savedPractice = () => {
   const saved = session.load();
-  return saved?.daily ? null : saved;
+  return saved && !saved.daily ? identity.seatPlayers(saved) : null;
 };
-const recovered = (playedDailyLast() && dailySession.load()) || savedPractice();
+const newPracticeGame = (options) => identity.seatPlayers(new Game(options));
+const recovered = (playedDailyLast() && savedDaily()) || savedPractice();
 // The published demo page has no server, so it leaves out online rooms.
 const HAS_ROOMS = document.documentElement.dataset.rooms !== "off";
 const selectionHistory = new SelectionHistory();
@@ -119,7 +130,7 @@ let visualSignature = "",
 let paused = recovered?.phase === "playing";
 // Take Back keeps a snapshot before each of your practice moves.
 const takeBack = createTakeBack();
-let game = recovered || new Game(),
+let game = recovered || newPracticeGame(),
   mode = "practice",
   net = null,
   room = null,
@@ -357,6 +368,8 @@ function lobbySeatStatus(m, host) {
   return m.online ? "Getting ready" : "Away · seat reserved";
 }
 function lobbySeatButtons(m, i, host) {
+  if (i === room.seat)
+    return '<button class="quiet" data-action="teams">Team Name & Icon</button>';
   if (m)
     return m.ai && host
       ? `<button class="quiet" data-remove-bot="${i}">Remove AI</button>`
@@ -366,28 +379,30 @@ function lobbySeatButtons(m, i, host) {
     : "";
   return `<button class="quiet" data-seat="${i}">Take Seat</button>${addAI}`;
 }
-function lobbyAvatar(m) {
-  if (!m) return "+";
-  return m.ai ? robotIcon : escape(m.name.slice(0, 1).toUpperCase());
-}
 function lobbySeatHTML(i) {
   const m = room.members[i],
     host = room.seat === room.host,
-    mine = i === room.seat;
+    mine = i === room.seat,
+    token = identity.tokens()[(i - room.seat + 4) % 4];
   const name = m
     ? `<span translate="no">${escape(m.name)}</span>`
     : "Open Seat";
-  return `<div class="lobby-seat ${mine ? "mine" : ""} ${m?.ai ? "ai-seat" : ""}"><div class="avatar" translate="no">${lobbyAvatar(m)}</div><div><b>${name}${mine ? " · You" : ""}</b><small>${lobbySeatStatus(m, host)}</small></div><div class="seat-buttons">${lobbySeatButtons(m, i, host)}</div></div>`;
+  return `<div class="lobby-seat ${mine ? "mine" : ""} ${m?.ai ? "ai-seat" : ""}">${m ? tokenHTML(token) : '<div class="avatar" translate="no">+</div>'}<div><b>${name}${mine ? " · You" : ""}</b><small>${lobbySeatStatus(m, host)}</small></div><div class="seat-buttons">${lobbySeatButtons(m, i, host)}</div></div>`;
 }
+const lobbyTeamHTML = (team) => {
+  const name = room.teamNames?.[team];
+  if (name) return `<span translate="no">${escape(name)}</span>`;
+  return `<span>${team ? "Team B" : "Team A"}</span>`;
+};
 function renderLobby() {
   if (room.spectator) {
     $("lobby").innerHTML =
-      `<div class="lobby-heading"><h1>Waiting for the Players</h1><p>You can watch the table without taking a seat.</p></div><div class="lobby-teams">${room.members.map((m, i) => `<div class="lobby-seat"><b translate="no">${m ? escape(m.name) : "—"}</b><span>${i % 2 ? "Team B" : "Team A"}</span><small>${m?.ready ? "Ready to play" : "Getting ready"}</small></div>`).join("")}</div>`;
+      `<div class="lobby-heading"><h1>Waiting for the Players</h1><p>You can watch the table without taking a seat.</p></div><div class="lobby-teams">${room.members.map((m, i) => `<div class="lobby-seat"><b translate="no">${m ? escape(m.name) : "—"}</b><span>${teamTitleHTML(i % 2)}</span><small>${m?.ready ? "Ready to play" : "Getting ready"}</small></div>`).join("")}</div>`;
     return;
   }
   const allReady = room.members.every((m) => m?.ready);
   $("lobby").innerHTML =
-    `<div class="lobby-heading"><h1>Your table is waiting.</h1><p>Share the code. Take a seat opposite your partner.</p><p class="muted">Short on players? The host can fill any open seat with an AI.</p></div><div class="invite"><span>Room Code</span><strong>${room.code}</strong><button data-action="copy">Copy Invite Link</button></div><div class="lobby-teams"><div><h2>Team A <small>Seats 1 & 3</small></h2>${lobbySeatHTML(0)}${lobbySeatHTML(2)}</div><div><h2>Team B <small>Seats 2 & 4</small></h2>${lobbySeatHTML(1)}${lobbySeatHTML(3)}</div></div>${
+    `<div class="lobby-heading"><h1>Your table is waiting.</h1><p>Share the code. Take a seat opposite your partner.</p><p class="muted">Short on players? The host can fill any open seat with an AI.</p></div><div class="invite"><span>Room Code</span><strong>${room.code}</strong><button data-action="copy">Copy Invite Link</button></div><div class="lobby-teams"><div><h2>${lobbyTeamHTML(0)} <small>Seats 1 & 3</small></h2>${lobbySeatHTML(0)}${lobbySeatHTML(2)}</div><div><h2>${lobbyTeamHTML(1)} <small>Seats 2 & 4</small></h2>${lobbySeatHTML(1)}${lobbySeatHTML(3)}</div></div>${
       room.seat === room.host
         ? `<div class="bot-level"><label for="bot-level">AI Level for New Seats</label><select id="bot-level">${Object.entries(
             AI_LEVEL_NAMES,
@@ -403,9 +418,15 @@ function renderLobby() {
   if (levelPicker) levelPicker.onchange = (e) => (botLevel = e.target.value);
 }
 const tableId = () => room?.code || game.practiceId || "practice";
-const teamTitle = (team) => {
+const usualTeam = (team) => {
   if (room?.spectator) return team ? "Team B" : "Team A";
   return team ? "Opponents" : "Your Team";
+};
+const teamTitle = (team) => identity.teamName(team) || usualTeam(team);
+// A name someone chose is never translated.
+const teamTitleHTML = (team) => {
+  const name = identity.teamName(team);
+  return name ? `<span translate="no">${escape(name)}</span>` : usualTeam(team);
 };
 function render() {
   scoreboard.observe();
@@ -416,6 +437,7 @@ function render() {
   preferences.observe();
   document.body.classList.toggle("spectating", !!room?.spectator);
   emotes.sync(room, game.practiceId);
+  teamEditor.refresh();
   renderModeChrome();
   const lobby = mode === "online" && room?.stage === "lobby";
   $("lobby").hidden = !lobby;
@@ -483,6 +505,7 @@ function renderModeChrome() {
     $(id).setAttribute("aria-pressed", String(chosen));
   }
   $("room-btn").hidden = !online;
+  $("teams-btn").hidden = watching;
   $("new-btn").textContent = watching
     ? "Stop Watching"
     : online
@@ -491,12 +514,13 @@ function renderModeChrome() {
 }
 function renderBoard() {
   renderScores();
-  for (let p = 0; p < 4; p++) renderSeat(p);
+  const tokens = identity.tokens();
+  for (let p = 0; p < 4; p++) renderSeat(p, tokens[p]);
   renderHand();
   $("hand-count").textContent =
     game.phase === "ready"
       ? "27 cards to begin"
-      : cardCount(game.hands[0].length);
+      : cardCount((partnerCards() ?? game.hands[0]).length);
   $("sort-select").disabled = $("stack-btn").disabled = game.phase === "ready";
   document.querySelector(".table").dataset.phase = game.phase;
   centerView()($("table-center"));
@@ -624,13 +648,14 @@ function renderCardWarning(el, p) {
   el.classList.toggle("low-cards", stage > 0);
   el.classList.toggle("critical-cards", stage > 1);
 }
-function renderSeat(p) {
+function renderSeat(p, token) {
   const el = $(`player-${p}`),
     seatStatus = tableStatus(game, p),
     place = seatStatus.place,
     onTurn = game.phase === "playing" && game.turn === p;
   el.dataset.team = p % 2 ? "b" : "a";
   el.title = teamTitle(p % 2);
+  el.querySelector(".seat-token").dataset.token = token;
   el.classList.toggle("table-owner", seatStatus.owner);
   el.classList.toggle("has-passed", seatStatus.passed && place < 0);
   renderSeatBadge(el, seatStatus.label);
@@ -688,10 +713,13 @@ const WINNER_LINES = {
     seated: ["You won the match!", "Your opponents won the match."],
   },
 };
-const winnerLine = ({ winner, gameWon }) =>
-  WINNER_LINES[gameWon ? "match" : "hand"][
-    room?.spectator ? "watching" : "seated"
-  ][winner];
+function winnerLine({ winner, gameWon }) {
+  const prize = gameWon ? "match" : "hand";
+  if (!room?.spectator) return WINNER_LINES[prize].seated[winner];
+  const name = identity.teamName(winner);
+  if (!name) return WINNER_LINES[prize].watching[winner];
+  return `${escape(name)} wins the ${prize}${gameWon ? "!" : "."}`;
+}
 function resultSubtitle(result) {
   if (result.gameWon) return "Winning a hand at Ace wins it all.";
   return `1st & ${FINISH_PLACES[result.partnerPlace - 1]} · Now on ${rankName(game.levels[result.winner])}`;
@@ -826,7 +854,7 @@ function renderOpenLead(center) {
   const yours = game.turn === 0 && !room?.spectator;
   center.innerHTML = `<p class="table-title">${yours ? "The table is yours." : `${escape(playerName(game.turn))} has the lead.`}</p><p class="table-subtitle">A fresh trick. Any legal combination.</p>${lastPlayHTML()}`;
   $("last-action").textContent =
-    `Level Team: ${game.declarer === 0 ? "Your Team" : "Opponents"} · Level ${rankName(game.level)}`;
+    `Level Team: ${teamTitle(game.declarer)} · Level ${rankName(game.level)}`;
 }
 const leadStatus = () =>
   isLearning()
@@ -944,11 +972,16 @@ function renderSpectatorLabels() {
     $("hand-count").textContent = "Spectator";
   }
   document.querySelectorAll(".team-title").forEach((title, team) => {
-    title.textContent = teamTitle(team);
+    setHTML(title, teamTitleHTML(team));
   });
-  $("hand-title").firstChild.textContent = watching
-    ? "Live Table "
-    : "Your Hand ";
+  $("hand-title").firstChild.textContent = `${handTitle()} `;
+}
+const setHTML = (el, html) => {
+  if (el.innerHTML !== html) el.innerHTML = html;
+};
+function handTitle() {
+  if (room?.spectator) return "Live Table";
+  return partnerCards() ? `${playerName(2)}’s Hand` : "Your Hand";
 }
 // A new play flies onto the table from the seat that made it, or from the
 // cards' own places in your hand (not on first load, nor under reduced motion).
@@ -1015,7 +1048,7 @@ function levelSummary(result) {
   const team = (t) => {
     const won = result.winner === t,
       change = levelChange(t, result, demoted);
-    return `<div class="level-result ${won ? "won" : ""}" data-team="${t ? "b" : "a"}"><span>${teamTitle(t)}</span><strong translate="no">${levelStep(t, result)}</strong>${change ? `<em>${change}</em>` : ""}</div>`;
+    return `<div class="level-result ${won ? "won" : ""}" data-team="${t ? "b" : "a"}"><span>${teamTitleHTML(t)}</span><strong translate="no">${levelStep(t, result)}</strong>${change ? `<em>${change}</em>` : ""}</div>`;
   };
   return `<div class="level-results">${team(0)}${team(1)}</div>${climbHTML(game.levels)}`;
 }
@@ -1037,12 +1070,28 @@ function flashLevels() {
   }
   shownLevels = now;
 }
+// Once you are out you look on with your partner until the hand ends.
+function partnerCards() {
+  const out = game.phase === "playing" && !game.hands[0].length;
+  if (!out || room?.spectator) return null;
+  return (room ? game.partnerHand : game.hands[2]) ?? null;
+}
+function partnerHandHTML() {
+  const cards = partnerCards();
+  if (!cards) return "";
+  const viewOnly = (c) => cardHTML(c, { level: game.level });
+  const inOrder = arrange(cards, game.level, stacked ? "rank" : sortMode);
+  return stacked
+    ? stacksHTML(rankStacks(inOrder), viewOnly)
+    : inOrder.map(viewOnly).join("");
+}
 function handHTML() {
   if (ENDED.includes(game.phase) && !game.hands[0].length) return "";
   if (game.phase === "ready")
     return '<div class="empty-hand">Your cards appear here after the deal.</div>';
   return (
     grouping.renderHand() ||
+    partnerHandHTML() ||
     '<div class="empty-hand">You’re out. Cheer on your partner.</div>'
   );
 }
@@ -1087,6 +1136,7 @@ function renderHand() {
   }
   const selector = focusedHandSelector();
   const before = writeHand(handHTML());
+  hand.classList.toggle("partner-hand", !!partnerCards());
   fitHand(hand);
   setCardTabStops();
   if (!animateDeal()) glideHand(hand, before);
@@ -1225,6 +1275,7 @@ const actionFeedback = () =>
     tribute: owesTribute(),
     turn: game.turn,
     remaining: game.hands[0].length,
+    partner: partnerCards() ? playerName(2) : "",
     watching: !!room?.spectator,
   });
 function selectionLabel(legal, feedback) {
@@ -1395,7 +1446,7 @@ function dealPractice() {
   if (game.daily && game.phase !== "ready") return leaveDaily();
   if (game.phase === "game-over") {
     const scorebook = nextMatchScorebook(game.scorebook);
-    game = new Game();
+    game = newPracticeGame();
     game.scorebook = scorebook;
   }
   game.practiceId ??= crypto.randomUUID();
@@ -1613,7 +1664,7 @@ function resetPractice() {
   net = null;
   room = null;
   mode = "practice";
-  game = savedPractice() || new Game();
+  game = savedPractice() || newPracticeGame();
   paused = game.phase === "playing";
   selected.clear();
   history.replaceState(null, "", location.pathname);
@@ -1638,10 +1689,10 @@ function startDaily() {
   if (mode !== "practice" || busy) return;
   if (!game.daily) practicePaused = paused;
   const key = dailyKey(),
-    saved = dailySession.load();
+    saved = savedDaily();
   if (saved?.daily === key && !ENDED.includes(saved.phase))
     return showGame(saved);
-  const fresh = new Game({ random: seededRandom(key) });
+  const fresh = newPracticeGame({ random: seededRandom(key) });
   fresh.daily = key;
   clearTimeout(timer);
   paused = false;
@@ -1651,7 +1702,7 @@ function startDaily() {
 function leaveDaily() {
   if (ENDED.includes(game.phase)) dailySession.clear();
   savePref("guandan-table", "practice");
-  showGame(savedPractice() || new Game(), practicePaused);
+  showGame(savedPractice() || newPracticeGame(), practicePaused);
 }
 const dailyURL = () => `${location.origin}${location.pathname}`;
 async function shareDaily() {
@@ -1692,7 +1743,7 @@ function newPractice() {
     session.clear();
     paused = false;
     grouping.reset();
-    game = new Game();
+    game = newPracticeGame();
     selected.clear();
     closeModal();
     act("start");
@@ -1757,6 +1808,7 @@ const PAGE_ACTIONS = {
   },
   leave: () => leaveConfirmation(),
   "see-results": showResults,
+  teams: () => teamEditor.open(),
   "play-online": () => showOnline(),
   daily: () => (game.daily ? leaveDaily() : startDaily()),
   scoreboard: () => scoreboard.open(),
@@ -2153,6 +2205,21 @@ const scoreboard = createScoreboard({
   closeModal,
   canDeal,
   playAgain: () => act("next"),
+  teamHTML: teamTitleHTML,
+});
+const teamEditor = createTeamEditor({
+  identity,
+  getRoom: () => room,
+  nameHTML,
+  playerName,
+  usualTeam,
+  showModal: modal,
+  escape,
+  sendOnline: (action, payload) => net.action(action, payload),
+  onPracticeChange: () => {
+    identity.seatPlayers(game);
+    render();
+  },
 });
 if (ENDED.includes(game.phase)) countedHand = celebratedMatch = finalPlayKey();
 render();

@@ -8,6 +8,11 @@ import {
   clockExpired,
   timeoutMove,
 } from "../dist/turn-clock.js";
+import {
+  isToken,
+  plainName,
+  TEAM_NAME_LENGTH,
+} from "../dist/table-identity.js";
 import { validEmote, EMOTE_DURATION, EMOTE_COOLDOWN } from "../dist/emotes.js";
 const TTL = 24 * 60 * 60 * 1000;
 export const BOT_LEVELS = ["easy", "normal", "hard", "expert"];
@@ -65,11 +70,7 @@ function validName(name) {
     typeof name === "string" && fits(name.trim()),
     "Use a name between 1 and 18 characters.",
   );
-  // Control and invisible characters could disguise a name as another one.
-  const clean = name
-    .normalize("NFKC")
-    .replace(/[\p{Cc}\p{Cf}]/gu, "")
-    .trim();
+  const clean = plainName(name);
   requireThat(fits(clean), "Use a name between 1 and 18 characters.");
   requireThat(
     !LOOKS_LIKE_AI_SEAT.test(clean),
@@ -118,6 +119,7 @@ function memberView(m, lastSeen, room, now) {
     ready: m.ready,
     online: ai || now - lastSeen < ONLINE_WINDOW,
     ai,
+    token: m.token,
     level: ai ? m.level : undefined,
     bot: ai || awayTooLong(room, lastSeen, now),
     emote: emoteView(m.emote, now),
@@ -135,6 +137,7 @@ function lobbyView(row, room, seat, spectator, now) {
     turnClock: room.turnClock || DEFAULT_CLOCK,
     serverNow: now,
     host: room.host,
+    teamNames: room.teamNames || ["", ""],
     stage: room.stage,
     expiresAt: row.expires_at,
     members: room.members.map((m, i) => memberView(m, seen[i], room, now)),
@@ -159,6 +162,11 @@ function resultView(result, seat, rel) {
     order: result.order.map(rel),
   };
 }
+// A player who is out looks on with their partner, as at a real table.
+function partnerHand(g, seat, spectator) {
+  const out = g.phase === "playing" && !g.hands[seat].length;
+  return out && !spectator ? g.hands[(seat + 2) % 4] : undefined;
+}
 function gameView(g, room, seat, spectator) {
   const rel = (p) => (p - seat + 4) % 4,
     indices = SEAT_INDICES.map((i) => (i + seat) % 4);
@@ -173,6 +181,7 @@ function gameView(g, room, seat, spectator) {
     turn: rel(g.turn),
     names: indices.map((i) => seatName(room, i)),
     hand: spectator ? [] : g.hands[seat],
+    partnerHand: partnerHand(g, seat, spectator),
     counts: indices.map((i) => g.hands[i].length),
     order: g.order.map(rel),
     trick: g.trick ? { ...g.trick, player: rel(g.trick.player) } : null,
@@ -587,6 +596,26 @@ const ACTIONS = {
       eventId: input.requestId,
       at: Date.now(),
     };
+  },
+  "team-name"(ctx) {
+    const { name } = ctx.input;
+    requireThat(typeof name === "string", "Invalid team name.");
+    const clean = plainName(name);
+    requireThat(
+      clean.length <= TEAM_NAME_LENGTH,
+      `Use a team name of up to ${TEAM_NAME_LENGTH} characters.`,
+    );
+    ctx.room.teamNames ||= ["", ""];
+    ctx.room.teamNames[ctx.seat % 2] = clean;
+  },
+  token(ctx) {
+    const { token } = ctx.input;
+    requireThat(isToken(token), "Choose one of the icons.");
+    requireThat(
+      !ctx.room.members.some((m, i) => i !== ctx.seat && m?.token === token),
+      "Someone at the table has that icon. Choose another.",
+    );
+    ctx.room.members[ctx.seat].token = token;
   },
   seat(ctx) {
     requireLobby(ctx);
