@@ -460,6 +460,7 @@ test("host-only timeout, bot pacing, concurrent polls, and reconnection before s
     400,
   );
   await edit((r) => {
+    r.autoPlayMinutes = 0;
     r.game.turn = 1;
   });
   await absent(1);

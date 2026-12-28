@@ -6,6 +6,9 @@ workers_dev = true
 [build]
 command = "pnpm build"
 
+[assets]
+directory = "./dist"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "guandan-rooms"

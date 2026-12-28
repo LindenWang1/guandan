@@ -399,7 +399,7 @@ function newRoom(name, tokenHash) {
   return {
     stage: "lobby",
     host: 0,
-    autoPlayMinutes: 0,
+    autoPlayMinutes: 2,
     spectatorKey: newSpectatorKey(),
     members: [{ name, tokenHash, ready: false }, null, null, null],
     game: null,
