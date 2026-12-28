@@ -3,6 +3,7 @@
 // switching languages preserves inputs, focus, selections and event handlers.
 
 export const messages = {
+  __proto__: null,
   Scoreboard: "战绩榜",
   "Final Scoreboard": "最终战绩",
   "Match Winners": "比赛冠军",
@@ -53,7 +54,6 @@ export const messages = {
   "To Play": "正在出牌",
   Passed: "已不出",
   Finished: "已出完",
-  "Your cards and saved groups": "手牌与已分组牌",
   "Sound On": "音效开启",
   "Sound Off": "音效关闭",
   Volume: "音量",
@@ -227,6 +227,10 @@ export const messages = {
   "Room Details": "房间详情",
   "Teams & Seats": "队伍与座位",
   "Team Name & Icon": "队名与图标",
+  "Change team names and icons": "更改队名和图标",
+  "Bring Back My Names and Icons": "恢复我的队名和图标",
+  "Your names and icons are back.": "已恢复你的队名和图标。",
+  "Suggest a Name": "推荐一个队名",
   "Your Team Name": "你的队名",
   "Opponents’ Team Name": "对方队名",
   "Player Name": "玩家名称",
@@ -742,6 +746,9 @@ const ordinal = (s) =>
   ({ "1st": "头游", "2nd": "二游", "3rd": "三游", "4th": "末游" })[s] || s;
 // Players keep their own names; only "You" is a word.
 const nameOf = (who) => (who === "You" ? "你" : who);
+// A chosen team name can match a word the game uses, so only its own are read.
+const usualTeam = (name) =>
+  /^(Your Team|Opponents|Team [AB])$/.test(name) ? messages[name] : name;
 const patterns = [
   [
     /^You have won (\d+) of (\d+) practice matches\.$/,
@@ -860,11 +867,18 @@ const patterns = [
   [/^(.+) has the lead\.$/, (_, name) => `由 ${name} 领出。`],
   [
     /^Level Team: (.+) · Level (.+)$/,
-    (_, team, r) => `${messages[team] || team}打级 · 打 ${r}`,
+    (_, team, r) => `${usualTeam(team)}打级 · 打 ${r}`,
   ],
   [/^Watching (.+)’s Hand$/, (_, name) => `正在看 ${name} 的牌`],
   [/^(.+)’s Hand$/, (_, name) => `${name} 的手牌`],
-  [/^Icon for (.+)$/, (_, name) => `${messages[name] || name} 的图标`],
+  [
+    /^Icon for (.+)$/,
+    (_, name) => `${name === "Open Seat" ? "空位" : name} 的图标`,
+  ],
+  [
+    /^(.+) · Taken by (.+)$/,
+    (_, icon, name) => `${messages[icon]} · ${name} 已选用`,
+  ],
   [
     /^(.+) wins the (hand\.|match!)$/,
     (_, team, prize) =>

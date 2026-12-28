@@ -547,6 +547,15 @@ const replacementFor = (room) => ({
   // A person can still take this seat with the room code.
   open: true,
 });
+// The last person to leave a team takes its name along, unless the team they
+// join already has one.
+function moveTeamName(room, from, to) {
+  const names = room.teamNames;
+  const stillThere = room.members.some((m, i) => m && !m.bot && i % 2 === from);
+  if (!names || from === to || stillThere) return;
+  names[to] ||= names[from];
+  names[from] = "";
+}
 // The host must be a person; a table of only AI players closes.
 function passHostOn(room, leaving) {
   if (room.host === leaving)
@@ -621,9 +630,11 @@ const ACTIONS = {
     requireLobby(ctx);
     requireOpenSeat(ctx);
     const { room } = ctx,
+      from = ctx.seat,
       to = ctx.input.seat;
-    room.members[to] = room.members[ctx.seat];
-    room.members[ctx.seat] = null;
+    room.members[to] = room.members[from];
+    room.members[from] = null;
+    moveTeamName(room, from % 2, to % 2);
     if (room.host === ctx.seat) room.host = to;
     ctx.seat = to;
     unready(room);

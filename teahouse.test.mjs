@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { clientFiles, contentType } from "./assets.mjs";
 import { answersIn } from "./dist/answers.js";
 import { cues } from "./dist/audio.js";
-import { asDrawn } from "./dist/card-view.js";
+import { draw } from "./dist/draw.js";
 import { translate } from "./dist/i18n.js";
 import { climbHTML } from "./dist/climb.js";
 import { filesForLater } from "./dist/offline.js";
@@ -68,13 +68,21 @@ test("a straight flush keeps only its own suit bright", () => {
   assert.deepEqual([...idle].sort(), [hand[5].id, hand[6].id].sort());
 });
 
-test("dimming a card does not count as a new hand", () => {
-  const plain = '<button data-card="0-3-♠"></button>';
-  const dimmed = plain.replace(
-    ">",
-    ' data-idle="" aria-description="Can’t beat this play" tabindex="0">',
-  );
-  assert.equal(asDrawn(dimmed), plain);
+test("a hand is only redrawn when it changes", () => {
+  let written = 0;
+  // As a browser would, this one hands back its own version of the markup.
+  const hand = {
+    set innerHTML(html) {
+      written++;
+    },
+    get innerHTML() {
+      return "<path></path>";
+    },
+  };
+  assert.equal(draw(hand, "<path/>"), true);
+  assert.equal(draw(hand, "<path/>"), false);
+  assert.equal(draw(hand, ""), true);
+  assert.equal(written, 2);
 });
 
 test("the last play of a hand reads fully in Chinese", () => {

@@ -1,7 +1,7 @@
 import { HandGroups } from "./hand-groups.js";
 import { declarationLabel, suitedLabel } from "./engine.js";
 import { autoGroup, findBombs, rankStacks } from "./hand-sort.js";
-import { asDrawn } from "./card-view.js";
+import { draw } from "./draw.js";
 
 // How far each card sits from the last, in card widths.
 const GROUP_SPREAD = 0.5;
@@ -223,7 +223,7 @@ export function createHandGrouping({
       context = "";
       groupKey = "";
       tray.hidden = true;
-      groupList.innerHTML = "";
+      draw(groupList, "");
     },
     refreshControls,
     renderHand() {
@@ -238,11 +238,11 @@ export function createHandGrouping({
         .filter((s) => s.id)
         .map(
           (s) =>
-            `<section class="hand-segment saved-group"><div class="group-heading"><button type="button" data-pick-group="${s.id}" aria-pressed="${groups.selected(getSelected())?.id === s.id}">${suitedLabel(s.move)}</button></div><div class="group-cards">${s.cards.map((c) => cardHTML(c, true)).join("")}</div></section>`,
+            `<section class="hand-segment saved-group"><div class="group-heading"><button type="button" data-pick-group="${s.id}" aria-pressed="false">${suitedLabel(s.move)}</button></div><div class="group-cards">${s.cards.map((c) => cardHTML(c, true)).join("")}</div></section>`,
         )
         .join("");
-      if (asDrawn(groupList.innerHTML) !== groupedHTML)
-        groupList.innerHTML = groupedHTML;
+      draw(groupList, groupedHTML);
+      markPickedGroup(groups.selected(getSelected()));
       const loose = sections.filter((s) => !s.id).flatMap((s) => s.cards);
       const stacks = getLayout() === "stacks" ? rankStacks(loose) : null;
       measureCards(stacks ?? loose, !!stacks);

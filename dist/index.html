@@ -41,8 +41,13 @@
       </div>
       <section class="score-strip" aria-label="Score">
         <div class="team-score" data-team="a">
-          <span class="team-title">Your Team</span
-          ><span class="team-short">Us</span
+          <button
+            class="team-name"
+            data-action="teams"
+            title="Change team names and icons"
+          >
+            <span class="team-title">Your Team</span
+            ><span class="team-short">Us</span></button
           ><small id="our-names">You & Jade</small
           ><strong id="our-level">2</strong>
         </div>
@@ -55,8 +60,13 @@
         </div>
         <div class="team-score opponents" data-team="b">
           <strong id="their-level">2</strong
-          ><span class="team-title">Opponents</span
-          ><span class="team-short">Them</span
+          ><button
+            class="team-name"
+            data-action="teams"
+            title="Change team names and icons"
+          >
+            <span class="team-title">Opponents</span
+            ><span class="team-short">Them</span></button
           ><small id="their-names" translate="no">River & Lotus</small>
         </div>
       </section>
@@ -197,7 +207,7 @@
             class="hand-scroll"
             tabindex="0"
             role="region"
-            aria-label="Your cards and saved groups"
+            aria-labelledby="hand-title"
           >
             <div class="hand-cards">
               <div class="loose-hand"><div id="hand" class="hand"></div></div>

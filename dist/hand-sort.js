@@ -4,12 +4,6 @@
 import { moves, sorted, strength, wild, SUITS } from "./engine.js";
 
 export const SORT_MODES = ["rank", "rank-desc", "suit", "bombs"];
-export const SORT_LABELS = {
-  rank: "Rank: Low to High",
-  "rank-desc": "Rank: High to Low",
-  suit: "Suit",
-  bombs: "Bombs First",
-};
 export const validSort = (mode) => (SORT_MODES.includes(mode) ? mode : "rank");
 
 const runRank = (i) => (i === 1 ? 14 : i);

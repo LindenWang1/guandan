@@ -54,6 +54,7 @@ export const clientFiles = [
   "table-status.js",
   "table-identity.js",
   "team-editor.js",
+  "draw.js",
   "turn-clock.js",
   "turn-clock-ui.js",
   "scorebook.js",

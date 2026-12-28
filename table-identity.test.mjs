@@ -4,6 +4,8 @@ import {
   createTableIdentity,
   seatTokens,
   swapToken,
+  teamNameIdea,
+  TEAM_NAME_LENGTH,
 } from "./dist/table-identity.js";
 import { playFeedback } from "./dist/play-feedback.js";
 import { translate } from "./dist/i18n.js";
@@ -87,7 +89,7 @@ test("a player who is out is told whose cards they see", () => {
 });
 
 const TOKENS = [1, 2, 3, 4].map((n) => String(n).repeat(64));
-async function room() {
+async function room(friends = [1, 2, 3]) {
   const db = localDB();
   const request = async (p, body) => {
     const path = body.action === "create" ? "" : "/ABCDEFGH";
@@ -108,7 +110,7 @@ async function room() {
   const act = async (p, body) =>
     request(p, { ...body, version: (await row()).version });
   await request(0, { action: "create", code: "ABCDEFGH", name: "Host" });
-  for (const p of [1, 2, 3])
+  for (const p of friends)
     await request(p, { action: "join", name: `Friend ${p}` });
   return { act, row };
 }
@@ -131,6 +133,52 @@ test("partners name their team and players choose tokens nobody else has", async
   for (const token of ["koi", "dragon", "constructor", null])
     assert.equal((await act(1, { action: "token", token })).status, 400);
   assert.equal(publicView(await row(), 1).room.members[0].token, "koi");
+});
+
+test("a team name follows the last person to leave that side", async () => {
+  const teamNames = async (row) => JSON.parse((await row()).state).teamNames;
+  const { act, row } = await room([]);
+  await act(0, { action: "team-name", name: "My Crew" });
+  await act(0, { action: "seat", seat: 1 });
+  assert.deepEqual(await teamNames(row), ["", "My Crew"]);
+  await act(0, { action: "seat", seat: 3 });
+  assert.deepEqual(await teamNames(row), ["", "My Crew"]);
+  const shared = await room([1, 2]);
+  await shared.act(0, { action: "team-name", name: "Tea House" });
+  await shared.act(0, { action: "seat", seat: 3 });
+  assert.deepEqual(await teamNames(shared.row), ["Tea House", ""]);
+});
+
+test("a suggested team name fits, and is one nobody is using", () => {
+  for (const language of ["en", "zh-CN", "fr"]) {
+    const inUse = [];
+    for (let i = 0; i < 9; i++) inUse.push(teamNameIdea(language, inUse));
+    assert.equal(new Set(inUse).size, 9);
+    assert.ok(inUse.every((name) => [...name].length <= TEAM_NAME_LENGTH));
+  }
+});
+
+test("clearing the names can be undone", () => {
+  const identity = createTableIdentity({
+    storage: memory(),
+    getRoom: () => null,
+  });
+  identity.renameTeam(0, "Red Dragons");
+  identity.chooseToken(0, "koi");
+  const before = identity.reset();
+  assert.equal(identity.teamName(0), "");
+  identity.restore(before);
+  assert.equal(identity.teamName(0), "Red Dragons");
+  assert.equal(identity.tokens()[0], "koi");
+});
+
+test("a chosen name is never translated or mistaken for code", () => {
+  const zh = (text) => translate(text, "zh-CN");
+  assert.equal(zh("constructor"), "constructor");
+  assert.equal(zh("Level Team: Pass · Level 2"), "Pass打级 · 打 2");
+  assert.equal(zh("Level Team: Opponents · Level 2"), "对方打级 · 打 2");
+  assert.equal(zh("Icon for Jade"), "Jade 的图标");
+  assert.equal(zh("Golden Koi · Taken by Pass"), "锦鲤 · Pass 已选用");
 });
 
 test("only a player who is out sees a partner's cards", async () => {

@@ -25,6 +25,7 @@ The site is plain HTML, CSS and JavaScript modules, edited directly. Only
 | `card-swipe.js` | Sweep across cards to select or deselect several at once |
 | `icons.js` | Inline Phosphor icons (MIT), such as the robot that marks an AI seat |
 | `table-identity.js` | Team names, player names and seat tokens: defaults, choices and saving |
+| `draw.js` | Writes markup only when it changed, so presses and focus survive a redraw |
 | `team-editor.js` | The Teams & Seats dialog, for practice and online |
 | `table-status.js` | Per-seat labels: to play, passed, cards on table, finished, place |
 | `online.js` | Room connection, saved seat, retries and stale-response protection |

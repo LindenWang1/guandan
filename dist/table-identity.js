@@ -15,6 +15,39 @@ const TOKEN_IDS = Object.keys(TOKENS);
 export const isToken = (id) => TOKEN_IDS.includes(id);
 export const TEAM_NAME_LENGTH = 16;
 export const PLAYER_NAME_LENGTH = 18;
+const TEAM_IDEAS = {
+  en: [
+    "Jade Dragons",
+    "Lucky Magpies",
+    "Midnight Tea",
+    "Moon Rabbits",
+    "Paper Lanterns",
+    "River Cranes",
+    "Bamboo Bandits",
+    "Red Envelopes",
+    "Golden Koi",
+    "Plum Rain",
+  ],
+  "zh-CN": [
+    "玉龙队",
+    "喜鹊队",
+    "夜半茶",
+    "月兔队",
+    "红灯笼",
+    "江鹤队",
+    "竹林侠",
+    "红包队",
+    "锦鲤队",
+    "梅雨队",
+  ],
+};
+// A name neither team is using.
+export function teamNameIdea(language, inUse) {
+  const ideas = (TEAM_IDEAS[language] ?? TEAM_IDEAS.en).filter(
+    (idea) => !inUse.includes(idea),
+  );
+  return ideas[Math.floor(Math.random() * ideas.length)];
+}
 const PRACTICE_PLAYERS = ["You", "River", "Jade", "Lotus"];
 const KEY = "guandan-teams-v1";
 
@@ -106,6 +139,12 @@ export function createTableIdentity({ storage, getRoom }) {
     renamePlayer: (p, name) =>
       save({ players: replaceAt(practice.players, p, name) }),
     chooseToken: (p, id) => save({ tokens: swapToken(practice.tokens, p, id) }),
-    reset: () => save({ teams: [], players: [], tokens: [] }),
+    // Returns what was there before, for restore() to put back.
+    reset() {
+      const before = practice;
+      save({ teams: [], players: [], tokens: [] });
+      return before;
+    },
+    restore: save,
   };
 }

@@ -28,14 +28,10 @@ function printOf(c) {
 function cardClasses(
   c,
   isWild,
-  { interactive, selected, unavailable, received, raised },
+  { interactive, unavailable, received, raised },
 ) {
   const states = interactive
-    ? [
-        selected && "selected",
-        unavailable && "unavailable",
-        received && "tribute-received",
-      ]
+    ? [unavailable && "unavailable", received && "tribute-received"]
     : [raised && "raised"];
   return [
     "card",
@@ -48,19 +44,15 @@ function cardClasses(
     .filter(Boolean)
     .join(" ");
 }
-const pickableAttributes = (c, isWild, selected) =>
-  ` data-card="${c.id}" aria-label="${rankName(c.r)} ${c.s}${isWild ? ", wild" : ""}" aria-pressed="${selected}"`;
-
-// Rendered markup without the tab stops and dimming the hand sets after drawing,
-// so a redraw check compares only what the markup itself controls.
-export const asDrawn = (html) =>
-  html.replace(/ (?:tabindex|data-idle|aria-description)="[^"]*"/g, "");
+// Selection is painted on afterwards, so choosing a card redraws nothing.
+const pickableAttributes = (c, isWild) =>
+  ` data-card="${c.id}" aria-label="${rankName(c.r)} ${c.s}${isWild ? ", wild" : ""}" aria-pressed="false"`;
 
 export function cardHTML(c, options = {}) {
-  const { level, interactive = false, selected = false } = options;
+  const { level, interactive = false } = options;
   const tag = interactive ? "button" : "div",
     isWild = wild(c, level),
     print = printOf(c);
-  const attributes = interactive ? pickableAttributes(c, isWild, selected) : "";
+  const attributes = interactive ? pickableAttributes(c, isWild) : "";
   return `<${tag} class="${cardClasses(c, isWild, options)}"${attributes}><span>${print.face}</span><span class="suit">${print.suit}</span><span class="large-suit" aria-hidden="true">${print.centre}</span><span class="card-corner" aria-hidden="true">${print.face}<small>${print.corner}</small></span></${tag}>`;
 }

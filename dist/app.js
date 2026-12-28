@@ -3,7 +3,7 @@ import { createPlayedHistory } from "./played-history.js";
 import { createHandGrouping, stacksHTML } from "./hand-group-ui.js";
 import { arrange, rankStacks, validSort } from "./hand-sort.js";
 import { createTableIdentity } from "./table-identity.js";
-import { createTeamEditor, tokenHTML } from "./team-editor.js";
+import { createTeamEditor, tokenHTML, OPEN_SEAT_HTML } from "./team-editor.js";
 import { createTakeBack } from "./take-back.js";
 import { createTutorial } from "./tutorial.js";
 import { installLanguageToggle } from "./i18n.js";
@@ -47,7 +47,8 @@ import { nextMatchScorebook } from "./scorebook.js";
 import { createScoreboard } from "./scoreboard-ui.js";
 import { timeoutMove } from "./turn-clock.js";
 import { createTurnClock } from "./turn-clock-ui.js";
-import { cardHTML, isRedCard, asDrawn } from "./card-view.js";
+import { cardHTML, isRedCard } from "./card-view.js";
+import { controlSelector, draw, drawKeepingFocus, isDrawn } from "./draw.js";
 import {
   cardPositions,
   centreOf,
@@ -211,16 +212,21 @@ function modal(title, html) {
 function closeModal() {
   $("modal").close();
 }
+// The lobby may have been redrawn while the dialog was open.
+function redrawnOpener() {
+  const selector = controlSelector(modalOpener);
+  return selector && $("lobby").querySelector(selector);
+}
 // A menu item has gone back into its closed menu, so focus goes to the menu.
 function returnFocus() {
-  const opener = modalOpener?.checkVisibility?.() ? modalOpener : $("menu-btn");
-  opener.focus({ preventScroll: true });
+  const opener = modalOpener?.isConnected ? modalOpener : redrawnOpener();
+  const target = opener?.checkVisibility() ? opener : $("menu-btn");
+  target.focus({ preventScroll: true });
 }
 const cardsHTML = (c, interactive = false) =>
   cardHTML(c, {
     level: game.level,
     interactive,
-    selected: interactive && selected.has(c.id),
     unavailable: interactive && owesTribute() && !returnable(c.id),
     // The tribute just received is outlined while you choose what to return.
     received:
@@ -387,22 +393,20 @@ function lobbySeatHTML(i) {
   const name = m
     ? `<span translate="no">${escape(m.name)}</span>`
     : "Open Seat";
-  return `<div class="lobby-seat ${mine ? "mine" : ""} ${m?.ai ? "ai-seat" : ""}">${m ? tokenHTML(token) : '<div class="avatar" translate="no">+</div>'}<div><b>${name}${mine ? " · You" : ""}</b><small>${lobbySeatStatus(m, host)}</small></div><div class="seat-buttons">${lobbySeatButtons(m, i, host)}</div></div>`;
+  return `<div class="lobby-seat ${mine ? "mine" : ""}">${m ? tokenHTML(token) : OPEN_SEAT_HTML}<div><b>${name}${mine ? " · You" : ""}</b><small>${lobbySeatStatus(m, host)}</small></div><div class="seat-buttons">${lobbySeatButtons(m, i, host)}</div></div>`;
 }
-const lobbyTeamHTML = (team) => {
-  const name = room.teamNames?.[team];
-  if (name) return `<span translate="no">${escape(name)}</span>`;
-  return `<span>${team ? "Team B" : "Team A"}</span>`;
-};
 function renderLobby() {
   if (room.spectator) {
-    $("lobby").innerHTML =
-      `<div class="lobby-heading"><h1>Waiting for the Players</h1><p>You can watch the table without taking a seat.</p></div><div class="lobby-teams">${room.members.map((m, i) => `<div class="lobby-seat"><b translate="no">${m ? escape(m.name) : "—"}</b><span>${teamTitleHTML(i % 2)}</span><small>${m?.ready ? "Ready to play" : "Getting ready"}</small></div>`).join("")}</div>`;
+    drawKeepingFocus(
+      $("lobby"),
+      `<div class="lobby-heading"><h1>Waiting for the Players</h1><p>You can watch the table without taking a seat.</p></div><div class="lobby-teams">${room.members.map((m, i) => `<div class="lobby-seat"><b translate="no">${m ? escape(m.name) : "—"}</b><span>${teamTitleHTML(i % 2)}</span><small>${m?.ready ? "Ready to play" : "Getting ready"}</small></div>`).join("")}</div>`,
+    );
     return;
   }
   const allReady = room.members.every((m) => m?.ready);
-  $("lobby").innerHTML =
-    `<div class="lobby-heading"><h1>Your table is waiting.</h1><p>Share the code. Take a seat opposite your partner.</p><p class="muted">Short on players? The host can fill any open seat with an AI.</p></div><div class="invite"><span>Room Code</span><strong>${room.code}</strong><button data-action="copy">Copy Invite Link</button></div><div class="lobby-teams"><div><h2>${lobbyTeamHTML(0)} <small>Seats 1 & 3</small></h2>${lobbySeatHTML(0)}${lobbySeatHTML(2)}</div><div><h2>${lobbyTeamHTML(1)} <small>Seats 2 & 4</small></h2>${lobbySeatHTML(1)}${lobbySeatHTML(3)}</div></div>${
+  drawKeepingFocus(
+    $("lobby"),
+    `<div class="lobby-heading"><h1>Your table is waiting.</h1><p>Share the code. Take a seat opposite your partner.</p><p class="muted">Short on players? The host can fill any open seat with an AI.</p></div><div class="invite"><span>Room Code</span><strong>${room.code}</strong><button data-action="copy">Copy Invite Link</button></div><div class="lobby-teams"><div><h2>${lobbyTeamNameHTML(0)} <small>Seats 1 & 3</small></h2>${lobbySeatHTML(0)}${lobbySeatHTML(2)}</div><div><h2>${lobbyTeamNameHTML(1)} <small>Seats 2 & 4</small></h2>${lobbySeatHTML(1)}${lobbySeatHTML(3)}</div></div>${
       room.seat === room.host
         ? `<div class="bot-level"><label for="bot-level">AI Level for New Seats</label><select id="bot-level">${Object.entries(
             AI_LEVEL_NAMES,
@@ -413,7 +417,8 @@ function renderLobby() {
             )
             .join("")}</select></div>`
         : ""
-    }<div class="lobby-bottom"><p>${room.members.filter(Boolean).length}/4 players<br><small>Rooms expire after 24 hours without a game action.</small></p><div class="actions"><button data-action="leave">Leave Room</button><button data-action="ready" ${busy ? "disabled" : ""}>${room.members[room.seat].ready ? "Not Ready" : "I’m Ready"}</button>${room.seat === room.host ? `<button class="gold-btn" data-action="start" ${!allReady || busy ? "disabled" : ""}>Start Match</button>` : '<span class="waiting-host">The host starts when everyone is ready.</span>'}</div></div>`;
+    }<div class="lobby-bottom"><p>${room.members.filter(Boolean).length}/4 players<br><small>Rooms expire after 24 hours without a game action.</small></p><div class="actions"><button data-action="leave">Leave Room</button><button data-action="ready" ${busy ? "disabled" : ""}>${room.members[room.seat].ready ? "Not Ready" : "I’m Ready"}</button>${room.seat === room.host ? `<button class="gold-btn" data-action="start" ${!allReady || busy ? "disabled" : ""}>Start Match</button>` : '<span class="waiting-host">The host starts when everyone is ready.</span>'}</div></div>`,
+  );
   const levelPicker = $("bot-level");
   if (levelPicker) levelPicker.onchange = (e) => (botLevel = e.target.value);
 }
@@ -424,10 +429,19 @@ const usualTeam = (team) => {
 };
 const teamTitle = (team) => identity.teamName(team) || usualTeam(team);
 // A name someone chose is never translated.
-const teamTitleHTML = (team) => {
-  const name = identity.teamName(team);
-  return name ? `<span translate="no">${escape(name)}</span>` : usualTeam(team);
-};
+const nameOrUsualHTML = (name, usual) =>
+  name
+    ? `<span translate="no">${escape(name)}</span>`
+    : `<span>${usual}</span>`;
+const teamTitleHTML = (team) =>
+  nameOrUsualHTML(identity.teamName(team), usualTeam(team));
+const lobbyTeamNameHTML = (team) =>
+  nameOrUsualHTML(room.teamNames?.[team], team ? "Team B" : "Team A");
+// Narrow screens have room for a chosen name or a single word.
+const shortTeamHTML = (team) =>
+  room?.spectator
+    ? teamTitleHTML(team)
+    : nameOrUsualHTML(identity.teamName(team), team ? "Them" : "Us");
 function render() {
   scoreboard.observe();
   document.body.dataset.teamPerspective =
@@ -506,6 +520,8 @@ function renderModeChrome() {
   }
   $("room-btn").hidden = !online;
   $("teams-btn").hidden = watching;
+  for (const button of document.querySelectorAll(".team-name"))
+    button.disabled = watching;
   $("new-btn").textContent = watching
     ? "Stop Watching"
     : online
@@ -654,7 +670,7 @@ function renderSeat(p, token) {
     place = seatStatus.place,
     onTurn = game.phase === "playing" && game.turn === p;
   el.dataset.team = p % 2 ? "b" : "a";
-  el.title = teamTitle(p % 2);
+  el.title = identity.teamName(p % 2) ? "" : usualTeam(p % 2);
   el.querySelector(".seat-token").dataset.token = token;
   el.classList.toggle("table-owner", seatStatus.owner);
   el.classList.toggle("has-passed", seatStatus.passed && place < 0);
@@ -972,13 +988,13 @@ function renderSpectatorLabels() {
     $("hand-count").textContent = "Spectator";
   }
   document.querySelectorAll(".team-title").forEach((title, team) => {
-    setHTML(title, teamTitleHTML(team));
+    draw(title, teamTitleHTML(team));
+  });
+  document.querySelectorAll(".team-short").forEach((title, team) => {
+    draw(title, shortTeamHTML(team));
   });
   $("hand-title").firstChild.textContent = `${handTitle()} `;
 }
-const setHTML = (el, html) => {
-  if (el.innerHTML !== html) el.innerHTML = html;
-};
 function handTitle() {
   if (room?.spectator) return "Live Table";
   return partnerCards() ? `${playerName(2)}’s Hand` : "Your Hand";
@@ -1121,9 +1137,9 @@ function fitHand(hand) {
 // Redraws the hand when it changed, returning where each card sat before.
 function writeHand(html) {
   const hand = $("hand");
-  if (asDrawn(hand.innerHTML) === html) return null;
+  if (isDrawn(hand, html)) return null;
   const before = cardPositions(hand);
-  hand.innerHTML = html;
+  draw(hand, html);
   return before;
 }
 function renderHand() {
@@ -1136,6 +1152,7 @@ function renderHand() {
   }
   const selector = focusedHandSelector();
   const before = writeHand(handHTML());
+  showSelected();
   hand.classList.toggle("partner-hand", !!partnerCards());
   fitHand(hand);
   setCardTabStops();
@@ -1221,12 +1238,15 @@ function dealOrder(cards) {
   }
   return cards;
 }
-function renderSelection() {
+function showSelected() {
   document.querySelectorAll("[data-card]").forEach((card) => {
     const chosen = selected.has(card.dataset.card);
     card.classList.toggle("selected", chosen);
     card.setAttribute("aria-pressed", String(chosen));
   });
+}
+function renderSelection() {
+  showSelected();
   renderActions();
 }
 let declarationHTML = "";
@@ -1480,7 +1500,10 @@ function clearChoice() {
 }
 async function send(action, payload) {
   // Practice moves apply at once; only online actions wait on the network.
-  if (mode === "online") return net.action(action, payload);
+  if (mode === "online") {
+    await teamEditor.saved();
+    return net.action(action, payload);
+  }
   const table = game;
   if (action === "start") await takeYourSeat();
   // An online seat can come back while the camera is still moving.
@@ -1536,7 +1559,7 @@ $("takeback-btn").onclick = () => {
   clearTimeout(timer);
   const restored = takeBack.restore(game);
   if (!restored) return;
-  game = restored;
+  game = identity.seatPlayers(restored);
   clearChoice();
   toast("Took back your last move.");
   render();

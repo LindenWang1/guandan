@@ -6,10 +6,13 @@ hand once you are out.
 
 ## Teams & Seats
 
-- Open Teams & Seats from the menu to name both teams, rename the AI players and
+- Tap a team's name in the score bar, or open Teams & Seats from the menu, to name both teams, rename the AI players and
   choose an icon for each seat. Four new icons join the set: a silver moon, a
   plum blossom, green bamboo and a pair of koi.
-- Practice choices stay on your device, and one button brings the originals back.
+- Suggest a Name fills in a friendly name in the language you are playing in.
+- Practice choices stay on your device. One button brings the originals back, and
+  pressing it again returns your own.
+- Phones show your team names in the score bar too.
 - Online, each player picks their own icon and either partner can name the team.
   Everyone at the table sees both, before and during the match.
 
@@ -34,5 +37,14 @@ hand once you are out.
   for the card that came back.
 - On a tall table the markers sit under the side players. On a shallow one they
   stand beside them, clear of the cards in play.
-- Your partner's last play moves beside their name on a shallow table, so it no
+- Your partner's last play moves beside their name on every wide table, so it no
   longer covers the trick.
+
+## Steadier Play
+
+- Your hand is only redrawn when it changes. A press is no longer lost when
+  another player moves at the same moment, and typing a name is much lighter.
+- Take Back keeps the names you have chosen since.
+- In the lobby, keyboard focus stays where it was when someone else gets ready.
+- A team name moves with the last person to leave that side of the table.
+- Results, long names and tribute markers stay clear of each other on phones.

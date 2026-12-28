@@ -64,7 +64,6 @@
   --felt-text: #dbd6c4;
   --gold: #eac47c;
   --line: #f3eadb24;
-  --surface: #211411;
   --panel: #1a100e;
   --panel-raised: #2f1d19;
   --primary: #b8342a;
@@ -876,6 +875,9 @@ body[data-team-perspective="b"] {
   color: var(--team-color-b);
 }
 /* Teams & Seats */
+.team-editor > p {
+  margin-top: 0;
+}
 .team-columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
@@ -883,6 +885,12 @@ body[data-team-perspective="b"] {
 }
 .team-columns [data-team] > :is(label, h3) {
   margin: 0 0 6px;
+}
+.team-editor .name-idea {
+  min-height: 32px;
+  margin-top: 8px;
+  padding: 5px 12px;
+  font-size: var(--text-small);
 }
 .seat-choices {
   display: grid;
