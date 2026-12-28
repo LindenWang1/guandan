@@ -83,7 +83,7 @@ export const en = {
     trigger: "Play now",
     label: "More ways to play",
     practice: { label: "Practice against the AI", detail: "Five levels, from Beginner to Neural" },
-    room: { label: "Host private rooms", detail: "Run your own free server, then share a code" },
+    room: { label: "Play with friends", detail: "Open a private room and share the code" },
     source: { label: "Read the source", detail: "Rules, AI and server on GitHub" },
   },
   rules: {
@@ -382,7 +382,7 @@ export const en = {
   together: {
     title: "Get your regular table back together",
     intro:
-      "Host your own copy of the game on a free Cloudflare account, and you can open a private room, send the code to three friends and play from wherever everyone is. Short a player or two? The host can drop a Beginner, Medium, Hard or Expert AI into any open seat.",
+      "Open a private room, send the code to three friends and play from wherever everyone is. Short a player or two? The host can drop a Beginner, Medium, Hard or Expert AI into any open seat.",
     seats: { partner: "partner", left: "left", right: "right" } as Record<string, string>,
     addAi: (seat: string) => `Add AI to ${seat} seat`,
     changeLevel: (level: string, seat: string) => `${level} AI in the ${seat} seat. Change level`,
@@ -438,7 +438,7 @@ export const en = {
       },
       {
         question: "Do I need an account?",
-        answer: "No. Practice saves to your browser, and on a hosted server a private room only needs the 8-character code your host shares.",
+        answer: "No. Practice saves to your browser, and a private room only needs the 8-character code your host shares.",
       },
       {
         question: "Does it work on my phone?",

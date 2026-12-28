@@ -12,6 +12,7 @@ name: website
 on:
   push:
     branches: [main]
+    paths-ignore: ["site/**"]
   workflow_dispatch:          # adds a "Run workflow" button in the Actions tab
 
 permissions:

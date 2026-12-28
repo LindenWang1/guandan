@@ -241,7 +241,7 @@ function leadScore({ m, s }, ctx) {
   // Shed long combinations early; they are hard to play later.
   score -= m.cards.length * W.leadLength;
   // A lead nobody can beat keeps control, most valuable near the end.
-  if (ctx.boss(m) && ctx.rest(m) <= 12) score -= W.leadBoss;
+  if (ctx.rest(m) <= 12 && ctx.boss(m)) score -= W.leadBoss;
   if (feedsPartner(m, ctx)) score -= W.feedPartner - top(m) * 0.4;
   return addOpponentFeeding(score, m, ctx);
 }

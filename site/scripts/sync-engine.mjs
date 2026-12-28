@@ -1,5 +1,5 @@
-// Copies the rules engine, the AI players and their networks from a checkout of the game repo,
-// unchanged, so this page plays by exactly the same code: node scripts/sync-engine.mjs ../guandan-repo
+// Copies the rules engine, the AI players and their networks from the game, unchanged, so this
+// page plays by exactly the same code. Run it inside site/: node scripts/sync-engine.mjs
 import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -18,6 +18,5 @@ const FILES = [
   "neural-weights.js",
 ];
 
-const gameRepo = process.argv[2] ?? "../guandan-repo";
-await Promise.all(FILES.map((file) => copyFile(join(gameRepo, "dist", file), join("src/engine", file))));
-console.log(`Copied ${FILES.length} files from ${gameRepo}/dist to src/engine.`);
+await Promise.all(FILES.map((file) => copyFile(join("../dist", file), join("src/engine", file))));
+console.log(`Copied ${FILES.length} files from ../dist to src/engine.`);

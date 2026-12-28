@@ -40,7 +40,7 @@ export const zh: Copy = {
   locale: "zh",
   meta: {
     title: "掼蛋：打开浏览器就能玩，完全免费",
-    description: "在浏览器里和五个难度的 AI 打掼蛋，最强的一档靠自我对弈调校而成。也可以自己搭建服务器，和朋友开私人房间。",
+    description: "在浏览器里和五个难度的 AI 打掼蛋，最强的一档靠自我对弈调校而成。也可以和朋友开私人房间。",
   },
   switchLanguage: { label: "English", lang: "en", locale: "en" },
   playUrl: `${PLAY_URL}?lang=zh`,
@@ -71,7 +71,7 @@ export const zh: Copy = {
     trigger: "开始游戏",
     label: "更多玩法",
     practice: { label: "和 AI 练习", detail: "五个难度，从入门到神经网络" },
-    room: { label: "搭建私人房间", detail: "部署一个免费服务器，再分享房间码" },
+    room: { label: "和朋友一起玩", detail: "开私人房间，再分享房间码" },
     source: { label: "查看源代码", detail: "规则、AI 和服务器都在 GitHub 上" },
   },
   rules: {
@@ -325,7 +325,7 @@ export const zh: Copy = {
   },
   together: {
     title: "把老牌友重新凑齐一桌",
-    intro: "用免费的 Cloudflare 账号部署一份自己的游戏，就能开私人房间，把房间码发给三位朋友，大家在哪里都能一起打。少一两个人？房主可以在任何空位放一个入门到专家级的 AI。",
+    intro: "开一个私人房间，把房间码发给三位朋友，大家在哪里都能一起打。少一两个人？房主可以在任何空位放一个入门到专家级的 AI。",
     seats: { partner: "搭档", left: "上家", right: "下家" } as Record<string, string>,
     addAi: (seat: string) => `在${seat}的座位添加 AI`,
     changeLevel: (level: string, seat: string) => `${seat}座位上的${level} AI，点击更换难度`,
@@ -375,7 +375,7 @@ export const zh: Copy = {
       },
       {
         question: "需要注册账号吗？",
-        answer: "不需要。练习进度保存在你的浏览器里；在部署好的服务器上，私人房间只需要房主分享的 8 位房间码。",
+        answer: "不需要。练习进度保存在你的浏览器里；私人房间只需要房主分享的 8 位房间码。",
       },
       {
         question: "手机上能玩吗？",

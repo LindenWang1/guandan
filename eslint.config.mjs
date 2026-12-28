@@ -2,7 +2,14 @@
 // a cyclomatic complexity above 10. `pnpm lint` runs this check, and so does CI.
 export default [
   {
-    ignores: ["node_modules/", "dist/server/", "demo/", "_site/", ".wrangler/"],
+    ignores: [
+      "node_modules/",
+      "dist/server/",
+      "demo/",
+      "_site/",
+      ".wrangler/",
+      "site/",
+    ],
   },
   {
     files: ["**/*.js", "**/*.mjs"],

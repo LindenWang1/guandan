@@ -34,8 +34,8 @@ pnpm test
 Create a Cloudflare account, then run:
 
 ```sh
-pnpm dlx wrangler login
-pnpm dlx wrangler d1 create guandan-rooms
+pnpm exec wrangler login
+pnpm exec wrangler d1 create guandan-rooms
 ```
 
 The database command prints a database ID. Copy wrangler.example.toml to a new file named wrangler.toml, and replace REPLACE_WITH_YOUR_D1_DATABASE_ID with that ID. Keep the binding name DB: the game code expects it. You may change the Worker name guandan-game to another available name.
@@ -45,8 +45,8 @@ The database command prints a database ID. Copy wrangler.example.toml to a new f
 Apply the included migration to your newly created database, then deploy:
 
 ```sh
-pnpm dlx wrangler d1 migrations apply DB --remote
-pnpm dlx wrangler deploy
+pnpm exec wrangler d1 migrations apply DB --remote
+pnpm exec wrangler deploy
 ```
 
 Wrangler builds the game using pnpm build and prints the deployed URL. It will look like https://guandan-game.YOUR-SUBDOMAIN.workers.dev . Open the actual URL printed by Wrangler. Create a room and share the invite with three friends.
@@ -61,7 +61,7 @@ You can keep the workers.dev address. If you want an address such as play.yourdo
 
 ## Make Changes Later
 
-Edit the HTML, CSS, and JavaScript under dist/ (except generated dist/server/). The shared rules are in dist/engine.js; server/rooms.js handles online multiplayer. Run pnpm test and pnpm dlx wrangler deploy to publish changes. If changing the database schema, generate a new migration with pnpm db:generate, review it, and apply it before deploying. Preserve previously applied migration files.
+Edit the HTML, CSS, and JavaScript under dist/ (except generated dist/server/). The shared rules are in dist/engine.js; server/rooms.js handles online multiplayer. Run pnpm test and pnpm exec wrangler deploy to publish changes. If changing the database schema, generate a new migration with pnpm db:generate, review it, and apply it before deploying. Preserve previously applied migration files.
 
 The code is supplied; hosting and domain registration are separate services. Check your provider's current quotas and pricing as traffic grows. No paid domain is necessary to begin.
 
@@ -73,4 +73,3 @@ The code is supplied; hosting and domain registration are separate services. Che
 - Custom domains: https://developers.cloudflare.com/workers/configuration/routing/custom-domains/
 - Rate limiting: https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
 
-The supplied Wrangler configuration has been prepared for this code but has not been deployed into your personal Cloudflare account.

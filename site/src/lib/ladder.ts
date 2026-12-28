@@ -19,7 +19,7 @@ export const MATCHUPS: Matchup[] = [
   { stronger: "medium", weaker: "beginner", winRate: 70.4, levelsPerHand: 1.23 },
 ];
 
-export const PLAY_URL = "https://lindenwang1.github.io/guandan/";
+export const PLAY_URL = "https://guandan-game.lindenwang.workers.dev/";
 export const REPO_URL = "https://github.com/LindenWang1/guandan";
 export const DEPLOY_URL = `${REPO_URL}/blob/main/docs/DEPLOY.md`;
 export const MODEL_REPO_URL = "https://github.com/LindenWang1/guandan-model";

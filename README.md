@@ -7,7 +7,8 @@ them trained by playing millions of hands against itself.
 
 *Linden Wang · Fall 2026*
 
-**Play Now (Practice vs. AI):** https://lindenwang1.github.io/guandan/
+**Play Now:** https://guandan-game.lindenwang.workers.dev/
+**Practice Vs. AI:** https://lindenwang1.github.io/guandan/
 
 ![The opening screen: a moon window with plum branches and lanterns, and the word Guandan standing behind a lacquer table](docs/screenshots/v4-opening.webp)
 
@@ -210,7 +211,8 @@ ai/build-network.mjs  writes dist/neural-weights.js, for the first Neural AI
 db/, drizzle/      database schema and migrations
 *.test.mjs         190 automated tests
 docs/              deployment guide, file guide, earlier changelog, review notes, screenshots
-.github/workflows/ ci.yml (tests) and pages.yml (practice site)
+site/              the website (Next.js), with a tested copy of the engine
+.github/workflows/ ci.yml (game tests), pages.yml (practice site) and site.yml (website)
 ```
 
 ## References

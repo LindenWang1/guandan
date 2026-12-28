@@ -22,7 +22,7 @@ The site is a standard Next.js app and deploys to Vercel with no extra settings.
 
 The share images are drawn at build time from fonts kept in this repo. The Latin web fonts still come from Google Fonts during a build, so builds need network access.
 
-Every push to `main` and every pull request runs the lint, the tests and a build through `.github/workflows/checks.yml`.
+Every push to `main` and every pull request runs the lint, the tests and a build through `.github/workflows/site.yml`, one level up.
 
 ## Where things live
 
@@ -34,10 +34,10 @@ Every push to `main` and every pull request runs the lint, the tests and a build
 - `src/app/globals.css` defines the color, type, radius and shadow tokens.
 - `src/components/ui` holds the shared building blocks: `Button`, `Section`, `TextLink`, `ToggleButton` and `FeltSurface`.
 - `src/components/sections` has one file per section of the page.
-- `src/engine` is a copy of the game's rules and AI players, with type definitions beside it: Neural in the `refined-*.js` files, and in the `neural-*.js` files the first Neural AI, which the game no longer uses and the network section takes apart. Refresh it with `node scripts/sync-engine.mjs ../guandan-repo` and leave the JavaScript files unedited. When the game repo sits beside this one, a test checks that the two still match.
+- `src/engine` is a copy of the game's rules and AI players, with type definitions beside it: Neural in the `refined-*.js` files, and in the `neural-*.js` files the first Neural AI, which the game no longer uses and the network section takes apart. Refresh it with `node scripts/sync-engine.mjs` and leave the JavaScript files unedited. A test checks that the two still match.
 - `src/lib/openings.json` holds the mid-hand positions you can take over, found by `scripts/find-openings.mjs`.
 - `src/lib/endgames.json` holds the thirty endgames. `node scripts/find-endgames.mjs <seed> <seconds>` searches for more, and `src/lib/endgameSolver.ts` plays them perfectly. A test solves every one and checks that its difficulty label is true.
-- `src/lib` has the card rules used by the puzzle and explorer, the AI ladder figures (`ladder.ts`, from `ai/arena.mjs` in the game repo) and Chinese phrase splitting.
+- `src/lib` has the card rules used by the puzzle and explorer, the AI ladder figures (`ladder.ts`, from `ai/arena.mjs`) and Chinese phrase splitting.
 
 ## License
 

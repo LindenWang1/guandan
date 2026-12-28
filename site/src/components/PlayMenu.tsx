@@ -4,7 +4,7 @@ import { CaretDownIcon, GithubLogoIcon, type Icon, RobotIcon, UsersThreeIcon } f
 import { AnimatePresence, motion } from "motion/react";
 import { type FocusEvent, type KeyboardEvent, useCallback, useRef, useState } from "react";
 import { useCopy } from "@/i18n/LocaleProvider";
-import { DEPLOY_URL, REPO_URL } from "@/lib/ladder";
+import { REPO_URL } from "@/lib/ladder";
 import { useDismiss } from "@/lib/useDismiss";
 import { buttonClasses } from "./ui/Button";
 
@@ -15,7 +15,7 @@ const RIGHT_HALF = "rounded-s-none ms-px w-9 px-0";
 
 const OPTIONS: PlayOption[] = [
   { id: "practice", icon: RobotIcon },
-  { id: "room", href: DEPLOY_URL, icon: UsersThreeIcon },
+  { id: "room", icon: UsersThreeIcon },
   { id: "source", href: REPO_URL, icon: GithubLogoIcon },
 ];
 
